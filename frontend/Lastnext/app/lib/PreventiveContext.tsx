@@ -451,20 +451,20 @@ export const PreventiveMaintenanceProvider: React.FC<PreventiveMaintenanceProvid
         if (response.success && response.data) {
           setSelectedMaintenance(response.data);
           await fetchMaintenanceItems();
-         return response.data;
-       } else {
-         throw new Error(response.message || `Failed to complete maintenance with ID ${pmId}`);
-       }
-     } catch (err: any) {
-       console.error(`Error completing maintenance with ID ${pmId}:`, err);
-       setError(err.message || 'Failed to complete maintenance record');
-       return null;
-     } finally {
-       setIsLoading(false);
-     }
-   },
-   [fetchMaintenanceItems, clearError]
- );
+          return response.data;
+        } else {
+          throw new Error(response.message || `Failed to complete maintenance with ID ${pmId}`);
+        }
+      } catch (err: any) {
+        console.error(`Error completing maintenance with ID ${pmId}:`, err);
+        setError(err.message || 'Failed to complete maintenance record');
+        return null;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [fetchMaintenanceItems, clearError]
+  );
 
  // Initialize data on component mount
    const { status } = useSession();

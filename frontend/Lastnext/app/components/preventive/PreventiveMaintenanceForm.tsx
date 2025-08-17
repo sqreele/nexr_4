@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
 import { Formik, Form, Field, FormikErrors, useFormikContext, FormikHelpers } from 'formik';
+import Link from 'next/link';
 import {
   PreventiveMaintenance,
   FREQUENCY_OPTIONS,
@@ -34,7 +35,7 @@ interface PreventiveMaintenanceFormProps {
 interface FormValues {
   pmtitle: string;
   scheduled_date: string;
-  completed_date: string | null;
+  completed_date: string;
   frequency: FrequencyType;
   custom_days: number | '' | null;
   notes: string;
@@ -76,6 +77,7 @@ const PreventiveMaintenanceForm: React.FC<PreventiveMaintenanceFormProps> = ({
     userProperties,
     selectedProperty: contextSelectedProperty,
     setSelectedProperty: setContextSelectedProperty,
+    hasProperties,
   } = useProperty();
 
   const [fetchedInitialData, setFetchedInitialData] = useState<PreventiveMaintenance | null>(null);
@@ -93,6 +95,39 @@ const PreventiveMaintenanceForm: React.FC<PreventiveMaintenanceFormProps> = ({
   const [afterImagePreview, setAfterImagePreview] = useState<string | null>(null);
   const [loadingTopics, setLoadingTopics] = useState<boolean>(true);
   const [loadingMachines, setLoadingMachines] = useState<boolean>(true);
+
+  // Check if properties are available
+  if (!hasProperties) {
+    return (
+      <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+          <h2 className="font-semibold mb-2">No Properties Available</h2>
+          <p>You need to have at least one property assigned to create preventive maintenance records.</p>
+          <p className="mt-2 text-sm">Please contact your administrator to assign properties to your account.</p>
+        </div>
+        <div className="mt-4">
+          <Link 
+            href="/dashboard/preventive-maintenance" 
+            className="bg-gray-100 py-2 px-4 rounded-md text-gray-700 hover:bg-gray-200"
+          >
+            Back to List
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // Check if properties are still loading
+  if (userProperties.length === 0) {
+    return (
+      <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        <div className="bg-blue-100 border border-blue-400 text-blue-700 px-4 py-3 rounded mb-4">
+          <h2 className="font-semibold mb-2">Loading Properties...</h2>
+          <p>Please wait while we load your property information.</p>
+        </div>
+      </div>
+    );
+  }
 
   const formatDateForInput = (date: Date): string => {
     const year = date.getFullYear();
@@ -163,7 +198,7 @@ const PreventiveMaintenanceForm: React.FC<PreventiveMaintenanceFormProps> = ({
         : machineIdsFromData;
 
       const propertyDetails = getPropertyDetails(currentData.property_id);
-      const propertyId = propertyDetails.id || contextSelectedProperty || null;
+      const propertyId = propertyDetails.id || contextSelectedProperty || '';
 
       const customDays = currentData.custom_days === null || currentData.custom_days === undefined ? '' : currentData.custom_days;
       const selectedTopics = topicIds || [];
@@ -176,7 +211,7 @@ const PreventiveMaintenanceForm: React.FC<PreventiveMaintenanceFormProps> = ({
           : formatDateForInput(new Date()),
         completed_date: currentData.completed_date
           ? formatDateForInput(new Date(currentData.completed_date))
-          : null,
+          : '',
         frequency: validateFrequency(currentData.frequency || 'monthly'),
         custom_days: customDays,
         notes: currentData.notes || '',
@@ -192,7 +227,7 @@ const PreventiveMaintenanceForm: React.FC<PreventiveMaintenanceFormProps> = ({
     return {
       pmtitle: '',
       scheduled_date: formatDateForInput(new Date()),
-      completed_date: null,
+      completed_date: '',
       frequency: 'monthly',
       custom_days: '',
       notes: '',
@@ -200,7 +235,7 @@ const PreventiveMaintenanceForm: React.FC<PreventiveMaintenanceFormProps> = ({
       after_image_file: null,
       selected_topics: [],
       selected_machine_ids: machineId ? [machineId] : [],
-      property_id: contextSelectedProperty || null,
+      property_id: contextSelectedProperty || '',
       procedure: '',
     };
   }, [actualInitialData, contextSelectedProperty, machineId]);
@@ -213,7 +248,7 @@ const PreventiveMaintenanceForm: React.FC<PreventiveMaintenanceFormProps> = ({
   const fetchAvailableTopics = useCallback(async () => {
     setLoadingTopics(true);
     try {
-      const response = await apiClient.get<Topic[]>('/api/topics/');
+      const response = await apiClient.get<Topic[]>('/topics/');
       setAvailableTopics(response.data);
     } catch (err: any) {
       console.error('Error fetching available topics:', err);
@@ -232,7 +267,7 @@ const PreventiveMaintenanceForm: React.FC<PreventiveMaintenanceFormProps> = ({
     setLoadingMachines(true);
     try {
       const params = { property_id: propertyId };
-      const response = await apiClient.get<MachineDetails[]>('/api/machines/', { params });
+      const response = await apiClient.get<MachineDetails[]>('/machines/', { params });
       setAvailableMachines(response.data);
     } catch (err: any) {
       console.error('Error fetching available machines:', err);
@@ -523,7 +558,7 @@ const PreventiveMaintenanceForm: React.FC<PreventiveMaintenanceFormProps> = ({
                 id="property_id"
                 name="property_id"
                 onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-                  const newPropertyId = e.target.value || null;
+                  const newPropertyId = e.target.value || '';
                   setFieldValue('property_id', newPropertyId);
                   if (newPropertyId && setContextSelectedProperty) {
                     setContextSelectedProperty(newPropertyId);

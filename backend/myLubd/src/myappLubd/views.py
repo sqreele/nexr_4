@@ -35,6 +35,11 @@ import json
 import uuid
 from datetime import timedelta
 from django.http import JsonResponse, HttpResponseRedirect
+import os
+from django.http import HttpResponse, Http404
+from django.conf import settings
+from django.views.decorators.cache import cache_control
+from django.views.decorators.http import require_http_methods
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -1273,3 +1278,55 @@ def property_is_preventivemaintenance(request, property_id):
     # Serialize and return
     serializer = PropertyPMStatusSerializer(property_instance)
     return Response(serializer.data)
+
+@require_http_methods(["GET"])
+@cache_control(max_age=31536000)  # Cache for 1 year
+def serve_static_file(request, file_path):
+    """
+    Custom view to serve static files when Django's built-in serving fails
+    """
+    # Construct the full path to the static file
+    static_root = getattr(settings, 'STATIC_ROOT', '/app/static')
+    full_path = os.path.join(static_root, file_path)
+    
+    # Security check: ensure the path is within STATIC_ROOT
+    if not os.path.commonpath([static_root, full_path]) == static_root:
+        raise Http404("Invalid file path")
+    
+    # Check if file exists
+    if not os.path.exists(full_path) or not os.path.isfile(full_path):
+        raise Http404("File not found")
+    
+    # Determine content type based on file extension
+    content_type = 'text/plain'
+    if file_path.endswith('.css'):
+        content_type = 'text/css'
+    elif file_path.endswith('.js'):
+        content_type = 'application/javascript'
+    elif file_path.endswith('.png'):
+        content_type = 'image/png'
+    elif file_path.endswith('.jpg') or file_path.endswith('.jpeg'):
+        content_type = 'image/jpeg'
+    elif file_path.endswith('.gif'):
+        content_type = 'image/gif'
+    elif file_path.endswith('.svg'):
+        content_type = 'image/svg+xml'
+    elif file_path.endswith('.woff'):
+        content_type = 'font/woff'
+    elif file_path.endswith('.woff2'):
+        content_type = 'font/woff2'
+    elif file_path.endswith('.ttf'):
+        content_type = 'font/ttf'
+    elif file_path.endswith('.eot'):
+        content_type = 'application/vnd.ms-fontobject'
+    
+    # Read and serve the file
+    try:
+        with open(full_path, 'rb') as f:
+            content = f.read()
+        
+        response = HttpResponse(content, content_type=content_type)
+        response['Content-Length'] = len(content)
+        return response
+    except Exception as e:
+        raise Http404(f"Error reading file: {str(e)}")

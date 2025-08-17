@@ -201,14 +201,34 @@ export default async function JobPage({ params }: Props) {
             <div className="space-y-2">
               <h2 className="text-lg font-semibold text-gray-800">Images</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {job.image_urls.map((url, index) => (
-                  <img
-                    key={index}
-                    src={url}
-                    alt={`Job image ${index + 1}`}
-                    className="w-full h-auto rounded-md shadow-sm max-h-48 object-cover"
-                  />
-                ))}
+                {job.image_urls.map((url, index) => {
+                  // Use relative URLs that work with Next.js image optimization
+                  const imageUrl = (() => {
+                    // If it's already a full URL, return as is
+                    if (url.startsWith('http')) {
+                      return url;
+                    }
+                    // If the URL already starts with /media/, use as is
+                    if (url.startsWith('/media/')) {
+                      return url;
+                    }
+                    // If it's a relative path, construct relative URL
+                    if (url.startsWith('maintenance_job_images/') || url.startsWith('profile_images/')) {
+                      return `/media/${url}`;
+                    }
+                    // For any other path, construct relative URL
+                    return `/media/${url}`;
+                  })();
+                  
+                  return (
+                    <img
+                      key={index}
+                      src={imageUrl}
+                      alt={`Job image ${index + 1}`}
+                      className="w-full h-auto rounded-md shadow-sm max-h-48 object-cover"
+                    />
+                  );
+                })}
               </div>
             </div>
           )}

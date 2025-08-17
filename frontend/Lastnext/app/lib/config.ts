@@ -1,38 +1,44 @@
 // app/lib/config.ts
 export const API_CONFIG = {
-  // ✅ Use server-side vs client-side detection
+  // ✅ Use server-side vs client-side detection with proper Docker networking
   baseUrl: (() => {
     // Server-side: use internal docker networking to avoid SSL issues
     if (typeof window === 'undefined') {
-      return process.env.NODE_ENV === "development" 
-        ? "http://localhost:8000" 
-        : "http://django-backend:8000";
+      // Use NEXT_PRIVATE_API_URL for server-side requests (Docker networking)
+      // Fallback to backend:8000 for production
+      return process.env.NEXT_PRIVATE_API_URL || "http://backend:8000";
     }
     // Client-side: use public URL
     return process.env.NEXT_PUBLIC_API_URL || 
       (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "https://pcms.live");
   })(),
   
-  // ✅ Add all missing endpoints
+  // ✅ Add all missing endpoints - use Next.js API routes (no /api prefix needed)
   endpoints: {
-    token: '/api/v1/token/',
-    tokenRefresh: '/api/v1/token/refresh/',
-    userProfile: '/api/v1/user-profiles/',
-    properties: '/api/v1/properties/',
-    rooms: '/api/v1/rooms/',
-    jobs: '/api/v1/jobs/',
-    topics: '/api/v1/topics/',
-    machines: '/api/v1/machines/',
-    preventiveMaintenance: '/api/v1/preventive-maintenance/',
-    authForgotPassword: '/api/v1/auth/password/forgot/',
-    authResetPassword: '/api/v1/auth/password/reset/',
+    token: '/auth/token/',
+    tokenRefresh: '/auth/token/refresh/',
+    userProfile: '/user-profiles/',
+    properties: '/properties/',
+    rooms: '/rooms/',
+    jobs: '/jobs/',
+    topics: '/topics/',
+    machines: '/machines/',
+    preventiveMaintenance: '/preventive-maintenance/',
+    authForgotPassword: '/auth/password/forgot/',
+    authResetPassword: '/auth/password/reset/',
   }
 };
 
 // Media URLs should use the external domain for browser access
 export const MEDIA_CONFIG = {
-  baseUrl: process.env.NEXT_PUBLIC_MEDIA_URL || 
-    (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "https://pcms.live"),
+  baseUrl: (() => {
+    // Client-side: always use localhost:8000 for development to avoid Docker hostname issues
+    if (typeof window !== 'undefined') {
+      return "http://localhost:8000";
+    }
+    // Server-side: use NEXT_PUBLIC_MEDIA_URL or fallback to pcms.live
+    return process.env.NEXT_PUBLIC_MEDIA_URL || "https://pcms.live";
+  })(),
 };
 
 export const AUTH_CONFIG = {

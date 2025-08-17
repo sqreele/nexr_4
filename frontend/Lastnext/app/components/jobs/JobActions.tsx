@@ -2,13 +2,16 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, FileDown, Filter, SortAsc, SortDesc, Building, Calendar, DoorOpen } from "lucide-react";
+import { Plus, FileDown, Filter, SortAsc, SortDesc, Building, Calendar, DoorOpen, Settings } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import CreateJobButton from "@/app/components/jobs/CreateJobButton";
-import JobsPDFDocument from "@/app/components/document/JobsPDFGenerator";
+import JobPDFConfig from "@/app/components/jobs/JobPDFConfig";
 import { useProperty } from "@/app/lib/PropertyContext";
-import { saveBlobAsPdf, generatePdfWithRetry } from "@/app/lib/pdfUtils";
+import { JobPDFService } from "@/app/lib/services/JobPDFService";
+import { JobPDFConfig as JobPDFConfigType } from "@/app/components/jobs/JobPDFConfig";
+import { generatePdfWithRetry, downloadPdf } from "@/app/lib/pdfUtils";
 import { generatePdfBlob } from "@/app/lib/pdfRenderer";
+import JobsPDFDocument from "@/app/components/document/JobsPDFGenerator";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -61,6 +64,7 @@ export default function JobActions({
   const [isLoadingRooms, setIsLoadingRooms] = useState(false);
   const { selectedProperty, setSelectedProperty } = useProperty() as PropertyContextType;
   const [isCustomDateOpen, setIsCustomDateOpen] = useState(false);
+  const [isPDFConfigOpen, setIsPDFConfigOpen] = useState(false);
   const [customRange, setCustomRange] = useState<{ from?: Date; to?: Date }>({});
 
   const getDateFilterLabel = (filter: DateFilter) => {
@@ -153,6 +157,42 @@ export default function JobActions({
     setIsCustomDateOpen(false);
   };
 
+  const handlePDFConfig = async (config: JobPDFConfigType) => {
+    if (!jobs.length) {
+      alert("No jobs available to generate a PDF.");
+      return;
+    }
+
+    try {
+      setIsGenerating(true);
+      const propertyName = getPropertyName(selectedProperty);
+
+      await JobPDFService.generateAndDownloadPDF({
+        jobs,
+        filter: currentTab,
+        selectedProperty,
+        propertyName,
+        config,
+      });
+    } catch (error: any) {
+      console.error("Error generating PDF:", error);
+      
+      let errorMessage = 'Failed to generate PDF. ';
+      if (error?.message?.includes('Font')) {
+        errorMessage += 'Font loading error. ';
+      } else if (error?.message?.includes('%PDF')) {
+        errorMessage += 'Invalid PDF format. ';
+      } else {
+        errorMessage += error?.message || 'Unknown error. ';
+      }
+      errorMessage += ' Please try again later.';
+      
+      alert(errorMessage);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   const handleGeneratePDF = async () => {
     if (!jobs.length) {
       alert("No jobs available to generate a PDF.");
@@ -170,6 +210,8 @@ export default function JobActions({
             filter={currentTab}
             selectedProperty={selectedProperty}
             propertyName={propertyName}
+            includeImages={true}
+            includeDetails={true}
           />
         );
         return await generatePdfBlob(pdfDocument);
@@ -177,7 +219,7 @@ export default function JobActions({
 
       const date = format(new Date(), "yyyy-MM-dd");
       const filename = `jobs-report-${date}.pdf`;
-      await saveBlobAsPdf(blob, filename);
+      await downloadPdf(blob, filename);
     } catch (error: any) {
       console.error("Error generating PDF:", error);
       
@@ -346,6 +388,17 @@ export default function JobActions({
         <Button
           variant="outline"
           size="sm"
+          onClick={() => setIsPDFConfigOpen(true)}
+          disabled={exportCount === 0}
+          className={buttonClass}
+        >
+          <Settings className="h-4 w-4" />
+          Configure
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
           onClick={handleGeneratePDF}
           disabled={isGenerating || exportCount === 0}
           className={buttonClass}
@@ -494,6 +547,16 @@ export default function JobActions({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* PDF Configuration Dialog */}
+      <JobPDFConfig
+        isOpen={isPDFConfigOpen}
+        onClose={() => setIsPDFConfigOpen(false)}
+        onGenerate={handlePDFConfig}
+        jobCount={jobs.length}
+        selectedProperty={selectedProperty}
+        propertyName={getPropertyName(selectedProperty)}
+      />
     </div>
   );
 }

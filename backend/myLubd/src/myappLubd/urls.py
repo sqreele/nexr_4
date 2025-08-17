@@ -24,6 +24,9 @@ router.register(r'machines', MachineViewSet, basename='machine')
 
 # Define the URL patterns
 urlpatterns = [
+    # Static file serving (fallback when Django's built-in serving fails)
+    path('static/<path:file_path>', views.serve_static_file, name='serve_static_file'),
+    
     # API routes under 'api/v1/'
     path('api/v1/', include(router.urls)),
     

@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
     const { search } = new URL(request.url);
 
     // Build target API URL, preserving query string if present
-    const apiUrl = `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.topics}${search ?? ''}`;
+    const apiUrl = `${API_CONFIG.baseUrl}/api/v1/topics/${search ?? ''}`;
 
     if (DEBUG_CONFIG.logApiCalls) {
       console.log('🔍 Calling Django API (topics):', apiUrl);

@@ -44,7 +44,7 @@ export const createJob = async (jobData: Partial<Job>): Promise<Job> => {
   try {
     if (!jobData) throw new Error('Job data is required');
     // Pass data type and expected return type to postData
-    return await postData<Job, Partial<Job>>('/api/jobs/', jobData);
+    return await postData<Job, Partial<Job>>('/jobs/', jobData);
   } catch (error) {
     throw handleApiError(error); // Propagate structured error
   }
@@ -179,7 +179,7 @@ export const fetchJob = async (jobId: string): Promise<Job | null> => {
 
 export const fetchProperties = async (): Promise<Property[]> => {
     try {
-        const response = await fetchData<Property[]>('/api/properties/');
+        const response = await fetchData<Property[]>('/properties/');
         return response ?? [];
     } catch (error) {
         console.error('Error fetching properties:', error);
@@ -202,7 +202,7 @@ export const fetchProperty = async (propertyId: string): Promise<Property | null
 
 export const fetchTopics = async (): Promise<Topic[]> => {
   try {
-    const response = await fetchData<Topic[]>('/api/topics/');
+    const response = await fetchData<Topic[]>('/topics/');
     return response ?? [];
   } catch (error) {
     console.error('Error fetching topics:', error);

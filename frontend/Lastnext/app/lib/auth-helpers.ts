@@ -7,7 +7,7 @@ export async function refreshAccessToken(refreshToken: string) {
   }
   
   try {
-    const url = `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.tokenRefresh}`;
+    const url = `${API_CONFIG.baseUrl}/api/v1/token/refresh/`;
     
     if (DEBUG_CONFIG.logAuth) {
       console.log("🔐 Refresh URL:", url);

@@ -47,8 +47,8 @@ export async function GET(request: NextRequest) {
     
     // ✅ Use the config for API URL construction
     const apiUrl = propertyId
-      ? `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.rooms}?property=${encodeURIComponent(propertyId)}`
-      : `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.rooms}`;
+      ? `${API_CONFIG.baseUrl}/api/v1/rooms/?property=${encodeURIComponent(propertyId)}`
+      : `${API_CONFIG.baseUrl}/api/v1/rooms/`;
     
     if (DEBUG_CONFIG.logApiCalls) {
       console.log('🔍 Calling Django API:', apiUrl, propertyId ? `(filtered by property ${propertyId})` : '(no property filter)');

@@ -19,6 +19,55 @@ RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 --ingroup nodejs nextjs
 
 # ================================
+# Development stage - For hot reloading and development
+# ================================
+FROM base AS development
+
+# Set development environment
+ENV NODE_ENV=development \
+    NEXT_TELEMETRY_DISABLED=1
+
+# Copy package files
+COPY package.json ./
+COPY package-lock.json* ./
+
+# Install ALL dependencies (including dev dependencies) as root
+RUN echo "🔍 Installing development dependencies..." && \
+    if [ -f package-lock.json ]; then \
+        echo "📋 Found existing package-lock.json" && \
+        npm ci --legacy-peer-deps --no-audit --no-fund; \
+    else \
+        echo "📝 Creating new package-lock.json" && \
+        npm install --legacy-peer-deps --no-audit --no-fund; \
+    fi && \
+    echo "✅ Development dependencies installed successfully"
+
+# Copy source code
+COPY . .
+
+# Generate Prisma client for development
+RUN if [ -f prisma/schema.prisma ]; then \
+        echo "🔧 Generating Prisma client..." && \
+        npx prisma generate; \
+    else \
+        echo "No Prisma schema found, skipping generation..."; \
+    fi
+
+# Create necessary directories
+RUN mkdir -p /app/.next && \
+    mkdir -p /app/node_modules && \
+    mkdir -p /app/.next/cache
+
+# DON'T switch to nextjs user in development - stay as root to avoid permission issues
+# USER nextjs
+
+# Expose port
+EXPOSE 3000
+
+# Development command with hot reload
+CMD ["npm", "run", "dev"]
+
+# ================================
 # Dependencies stage - Robust approach
 # ================================
 FROM base AS deps

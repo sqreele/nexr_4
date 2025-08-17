@@ -29,7 +29,7 @@ export const authOptions: NextAuthOptions = {
           console.log("🔐 Starting authentication for:", credentials.username);
 
           /** 🔹 Step 1: Get authentication tokens from API */
-          const tokenResponse = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.token}`, {
+          const tokenResponse = await fetch(`${API_CONFIG.baseUrl}/api/v1/token/`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(credentials),
@@ -74,13 +74,14 @@ export const authOptions: NextAuthOptions = {
           });
 
           /** 🔹 Step 3: Fetch user from Prisma database */
-          let user = await prisma.user.findUnique({
-            where: { id: userId },
+          let user = await prisma.userProfile.findUnique({
+            where: { userId: parseInt(userId) },
+            include: { user: true }
           });
 
           /** 🔹 Step 4: Fetch user profile from API */
           let profileData: Partial<UserProfile> = {};
-          const profileResponse = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.userProfile}${userId}/`, {
+          const profileResponse = await fetch(`${API_CONFIG.baseUrl}/api/v1/user-profiles/${userId}/`, {
             headers: { Authorization: `Bearer ${tokenData.access}`, "Content-Type": "application/json" },
           });
 
@@ -100,25 +101,51 @@ export const authOptions: NextAuthOptions = {
 
           /** 🔹 Step 5: Create or update user in Prisma */
           if (!user) {
-            user = await prisma.user.upsert({
-              where: { id: userId },
+            // First create the auth_user record
+            const authUser = await prisma.authUser.upsert({
+              where: { username: credentials.username },
               update: {
-                username: credentials.username,
-                email: profileData.email || null,
-                profile_image: profileData.profile_image || null,
-                positions: profileData.positions || "User",
-                created_at: profileData.created_at ? new Date(profileData.created_at) : new Date(),
+                email: profileData.email || credentials.username + '@example.com',
+                is_active: true,
               },
               create: {
-                id: userId,
                 username: credentials.username,
-                email: profileData.email || null,
-                profile_image: profileData.profile_image || null,
-                positions: profileData.positions || "User",
-                created_at: profileData.created_at ? new Date(profileData.created_at) : new Date(),
+                email: profileData.email || credentials.username + '@example.com',
+                password: 'django-hash-placeholder', // Django will handle password hashing
+                first_name: credentials.username,
+                last_name: '',
+                is_active: true,
+                is_staff: false,
+                is_superuser: false,
               },
             });
+
+            // Then create the userprofile record
+            user = await prisma.userProfile.create({
+              data: {
+                userId: authUser.id,
+                positions: profileData.positions || "User",
+                profile_image: profileData.profile_image || null,
+                access_token: tokenData.access,
+                refresh_token: tokenData.refresh,
+                email_verified: false,
+                reset_password_used: false,
+              },
+              include: { user: true }
+            });
             console.log("🔐 User created/updated in database");
+          } else {
+            // Update existing user profile
+            user = await prisma.userProfile.update({
+              where: { userId: parseInt(userId) },
+              data: {
+                access_token: tokenData.access,
+                refresh_token: tokenData.refresh,
+                positions: profileData.positions || user.positions || "User",
+                profile_image: profileData.profile_image || user.profile_image,
+              },
+              include: { user: true }
+            });
           }
 
           /** 🔹 Step 6: Normalize properties */
@@ -154,11 +181,11 @@ export const authOptions: NextAuthOptions = {
           const userProfile: UserProfile = {
             id: userId,
             username: credentials.username,
-            email: user.email || profileData.email || null,
+            email: user.user.email || profileData.email || null,
             profile_image: user.profile_image || profileData.profile_image || null,
             positions: user.positions || profileData.positions || "User",
             properties: normalizedProperties,
-            created_at: user.created_at.toISOString() || profileData.created_at || new Date().toISOString(),
+            created_at: user.user.date_joined.toISOString() || profileData.created_at || new Date().toISOString(),
           };
 
           /** 🔹 Step 8: Return the user object with token expiry time */
@@ -387,6 +414,21 @@ export const authOptions: NextAuthOptions = {
   
   secret: process.env.NEXTAUTH_SECRET,
   debug: true, // Enable debug temporarily
+  
+  // Add error handling for development
+  logger: {
+    error(code, ...message) {
+      console.error('🔐 NextAuth Error:', code, ...message);
+    },
+    warn(code, ...message) {
+      console.warn('🔐 NextAuth Warning:', code, ...message);
+    },
+    debug(code, ...message) {
+      if (process.env.NODE_ENV === 'development') {
+        console.log('🔐 NextAuth Debug:', code, ...message);
+      }
+    },
+  },
 };
 
 export default authOptions;

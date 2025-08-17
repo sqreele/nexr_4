@@ -172,7 +172,7 @@ export function usePreventiveMaintenanceJobs({
       }
       
       // Start with the fallback endpoint which should be more reliable
-      let apiUrl = '/api/jobs/';
+      let apiUrl = '/jobs/';
       const params: Record<string, string> = {};
       
       // We'll try to filter by is_preventivemaintenance, but handle failure gracefully

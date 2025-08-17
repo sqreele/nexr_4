@@ -2,14 +2,41 @@
 
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { ERROR_TYPES, ROUTES } from '@/app/lib/config';
 
 function AuthErrorContent() {
   const searchParams = useSearchParams();
   const error = searchParams.get('error');
+  const [currentUrl, setCurrentUrl] = useState<string>('');
+
+  // Add debugging for development mode
+  const isDevelopment = process.env.NODE_ENV === 'development';
+  
+  // Use useEffect to access window.location.href only on client side
+  useEffect(() => {
+    setCurrentUrl(window.location.href);
+    
+    // Log all search params for debugging
+    if (isDevelopment) {
+      console.log('🔍 Auth Error Page Debug:', {
+        error,
+        allSearchParams: Object.fromEntries(searchParams.entries()),
+        url: window.location.href
+      });
+    }
+  }, [error, searchParams, isDevelopment]);
 
   const getErrorMessage = (errorType: string | null) => {
+    // Handle undefined or null error types
+    if (!errorType || errorType === 'undefined') {
+      return {
+        title: 'Authentication Error',
+        message: 'An unexpected error occurred during authentication. Please try signing in again.',
+        action: 'Sign In Again'
+      };
+    }
+
     switch (errorType) {
       case ERROR_TYPES.SESSION_EXPIRED:
         return {
@@ -44,8 +71,8 @@ function AuthErrorContent() {
       default:
         return {
           title: 'Authentication Error',
-          message: 'An unexpected error occurred during authentication.',
-          action: 'Go to Sign In'
+          message: `An unexpected error occurred: ${errorType}. Please try signing in again.`,
+          action: 'Sign In Again'
         };
     }
   };
@@ -82,7 +109,8 @@ function AuthErrorContent() {
         <div className="mt-8 space-y-4">
           {error === ERROR_TYPES.SESSION_EXPIRED || 
            error === ERROR_TYPES.REFRESH_TOKEN_ERROR || 
-           error === ERROR_TYPES.CREDENTIALS_SIGNIN ? (
+           error === ERROR_TYPES.CREDENTIALS_SIGNIN ||
+           !error || error === 'undefined' ? (
             <Link
               href={ROUTES.signIn}
               className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
@@ -108,11 +136,17 @@ function AuthErrorContent() {
           </div>
         </div>
 
-        {process.env.NODE_ENV === 'development' && error && (
+        {isDevelopment && (
           <div className="mt-8 p-4 bg-gray-100 rounded-md">
-            <p className="text-xs text-gray-600">
-              <strong>Debug Info:</strong> Error type: {error}
+            <p className="text-xs text-gray-600 mb-2">
+              <strong>Debug Info:</strong>
             </p>
+            <div className="text-xs text-gray-600 space-y-1">
+              <p>Error type: {error || 'undefined'}</p>
+              <p>All search params: {JSON.stringify(Object.fromEntries(searchParams.entries()))}</p>
+              <p>Current URL: {currentUrl || 'Loading...'}</p>
+              <p>Environment: {process.env.NODE_ENV}</p>
+            </div>
           </div>
         )}
       </div>

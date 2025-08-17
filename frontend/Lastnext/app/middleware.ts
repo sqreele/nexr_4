@@ -17,31 +17,49 @@ function createSignInRedirect(req: NextRequest, error?: string): NextResponse {
   return NextResponse.redirect(signInUrl);
 }
 
+// Helper function to create error page redirect with proper error handling
+function createErrorRedirect(req: NextRequest, error: string): NextResponse {
+  const errorUrl = new URL(ROUTES.error, req.url);
+  errorUrl.searchParams.set('error', error);
+  
+  // Log the error redirect for debugging
+  console.log('🔄 Middleware redirecting to error page:', {
+    error,
+    from: req.url,
+    to: errorUrl.toString()
+  });
+  
+  return NextResponse.redirect(errorUrl);
+}
+
 export default withAuth(
   function middleware(req) {
     const token = req.nextauth.token;
     
     // Handle various token error states
     if (token?.error) {
+      console.log('🚨 Middleware detected token error:', token.error);
+      
       switch (token.error) {
         case ERROR_TYPES.REFRESH_TOKEN_ERROR:
-          console.log('Token refresh error detected, redirecting to sign in');
+          console.log('🔄 Token refresh error detected, redirecting to sign in');
           return createSignInRedirect(req, ERROR_TYPES.SESSION_EXPIRED);
         
         case 'OAuthAccountNotLinked':
         case 'AccessDenied':
+          console.log('🔄 Access denied, redirecting to sign in');
           return createSignInRedirect(req, ERROR_TYPES.ACCESS_DENIED);
         
         default:
           // Log unknown errors for debugging
-          console.warn('Unknown token error:', token.error);
+          console.warn('⚠️ Unknown token error in middleware:', token.error);
           return createSignInRedirect(req, ERROR_TYPES.SESSION_EXPIRED);
       }
     }
     
     // Optional: Add session expiry check
     if (token?.accessTokenExpires && Date.now() >= token.accessTokenExpires) {
-      console.log('Access token expired, redirecting to sign in');
+      console.log('🔄 Access token expired, redirecting to sign in');
       return createSignInRedirect(req, ERROR_TYPES.SESSION_EXPIRED);
     }
     
@@ -67,19 +85,19 @@ export default withAuth(
       authorized: ({ token, req }) => {
         // Allow access if token exists and is not expired
         if (!token) {
-          console.log('No token found, denying access');
+          console.log('🚫 No token found, denying access');
           return false;
         }
         
         // Check for token errors
         if (token.error) {
-          console.log('Token error detected:', token.error);
+          console.log('🚫 Token error detected:', token.error);
           return false;
         }
         
         // Check if access token is expired
         if (token.accessTokenExpires && Date.now() >= token.accessTokenExpires) {
-          console.log('Access token expired');
+          console.log('🚫 Access token expired');
           return false;
         }
         

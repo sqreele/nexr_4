@@ -15,11 +15,19 @@ const nextConfig = {
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     remotePatterns: [
+      // Development - local machine
       { protocol: 'http', hostname: '127.0.0.1', port: '8000', pathname: '/media/**' },
       { protocol: 'http', hostname: 'localhost', port: '8000', pathname: '/media/**' },
+      { protocol: 'http', hostname: '0.0.0.0', port: '8000', pathname: '/media/**' },
+      // Production
       { protocol: 'https', hostname: 'pcms.live', port: '', pathname: '/media/**' },
-      // Add Django backend hostname for Docker networking
+      { protocol: 'https', hostname: 'www.pcms.live', port: '', pathname: '/media/**' },
+      // Docker networking
+      { protocol: 'http', hostname: 'backend', port: '8000', pathname: '/media/**' },
       { protocol: 'http', hostname: 'django-backend', port: '8000', pathname: '/media/**' },
+      // Allow all localhost variations
+      { protocol: 'http', hostname: 'localhost', port: '', pathname: '/media/**' },
+      { protocol: 'http', hostname: '127.0.0.1', port: '', pathname: '/media/**' },
     ],
   },
   
@@ -85,26 +93,36 @@ const nextConfig = {
   },
   
   async rewrites() {
-    const privateApi = process.env.NEXT_PRIVATE_API_URL || 'http://django-backend:8000';
+    const privateApi = process.env.NEXT_PRIVATE_API_URL || 'http://backend:8000';
     return [
       // Do NOT proxy NextAuth endpoints; let Next.js handle them
       {
         source: '/api/auth/:path*',
         destination: '/api/auth/:path*',
       },
+      // Proxy media files to backend for image optimization
+      {
+        source: '/media/:path*',
+        destination: `${privateApi}/media/:path*`,
+      },
       // Pass-through for already versioned API calls
       {
         source: '/api/v1/:path*',
         destination: `${privateApi}/api/v1/:path*`,
       },
-      // Convenience: rewrite unversioned /api/* to backend /api/v1/*
+      // Proxy specific backend API endpoints (only rewrite what we need)
       {
-        source: '/api/:path*',
-        destination: `${privateApi}/api/v1/:path*`,
+        source: '/api/users/:path*',
+        destination: `${privateApi}/api/v1/users/:path*`,
       },
       {
+        source: '/api/user-profiles/:path*',
+        destination: `${privateApi}/api/v1/user-profiles/:path*`,
+      },
+      // Note: /api/preventive-maintenance is now handled by Next.js API routes
+      {
         source: '/internal-api/:path*',
-        destination: 'http://django-backend:8000/:path*',
+        destination: 'http://backend:8000/:path*',
       },
     ];
   },

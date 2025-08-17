@@ -1,6 +1,15 @@
 import { MEDIA_CONFIG } from '../config';
 
 /**
+ * Get the base media URL for the current environment
+ */
+export function getMediaBaseUrl(): string {
+  // Always use relative URLs for consistency between server and client
+  // This prevents hydration mismatches and works with Next.js image optimization
+  return '';
+}
+
+/**
  * Converts internal Docker URLs to external URLs for browser access
  * This is needed because the browser can't resolve internal Docker hostnames
  */
@@ -10,23 +19,37 @@ export function fixImageUrl(imageUrl: string | null | undefined): string | null 
     return null;
   }
   
-  // If it's already an external URL, return as is
-  if (imageUrl.startsWith('http://django-backend:8000') || imageUrl.startsWith('https://pcms.live')) {
-    return imageUrl.replace('http://django-backend:8000', MEDIA_CONFIG.baseUrl);
-  }
+  // Always use relative URLs for consistency between server and client
+  // This prevents hydration mismatches and works with Next.js image optimization
   
-  // If it's a relative URL, prepend the media base URL
+  // If it's already a relative URL starting with /media/, return as is
   if (imageUrl.startsWith('/media/')) {
-    return `${MEDIA_CONFIG.baseUrl}${imageUrl}`;
-  }
-  
-  // If it's already a full external URL, return as is
-  if (imageUrl.startsWith('http')) {
     return imageUrl;
   }
   
-  // Default case: prepend media base URL
-  return `${MEDIA_CONFIG.baseUrl}/media/${imageUrl}`;
+  // If it's a full external URL, convert to relative URL for consistency
+  if (imageUrl.startsWith('http')) {
+    // Extract the path from external URLs
+    try {
+      const url = new URL(imageUrl);
+      if (url.pathname.startsWith('/media/')) {
+        return url.pathname;
+      }
+      // If it's not a media URL, return the original
+      return imageUrl;
+    } catch {
+      // If URL parsing fails, return the original
+      return imageUrl;
+    }
+  }
+  
+  // If it's a relative path without /media/, prepend /media/
+  if (imageUrl.startsWith('maintenance_job_images/') || imageUrl.startsWith('profile_images/')) {
+    return `/media/${imageUrl}`;
+  }
+  
+  // Default case: prepend /media/
+  return `/media/${imageUrl}`;
 }
 
 /**
@@ -35,47 +58,66 @@ export function fixImageUrl(imageUrl: string | null | undefined): string | null 
 export function fixJobImageUrls(job: any): any {
   if (!job || typeof job !== 'object') return job;
   
-  // Create a copy to avoid mutating the original object
   const fixedJob = { ...job };
   
-  // Debug: Log the job structure to understand the data
-  if (process.env.NODE_ENV === 'development') {
-    console.log('🔍 Processing job:', {
-      id: fixedJob.id,
-      job_id: fixedJob.job_id,
-      hasImageUrls: !!fixedJob.image_urls,
-      hasImages: !!fixedJob.images,
-      hasProfileImage: !!fixedJob.profile_image,
-      imageUrlsType: typeof fixedJob.image_urls,
-      imagesType: typeof fixedJob.images
-    });
-  }
-  
-  // Fix main image_urls array
-  if (fixedJob.image_urls && Array.isArray(fixedJob.image_urls)) {
-    fixedJob.image_urls = fixedJob.image_urls
-      .filter((url: any) => url !== null && url !== undefined)
-      .map((url: any) => fixImageUrl(url))
-      .filter((url: string | null) => url !== null);
+  // Fix image_urls array
+  if (Array.isArray(fixedJob.image_urls)) {
+    fixedJob.image_urls = fixedJob.image_urls.map((url: string) => fixImageUrl(url)).filter(Boolean);
   }
   
   // Fix images array
-  if (fixedJob.images && Array.isArray(fixedJob.images)) {
-    fixedJob.images = fixedJob.images
-      .filter((image: any) => image && typeof image === 'object')
-      .map((image: any) => ({
-        ...image,
-        image_url: fixImageUrl(image.image_url)
-      }))
-      .filter((image: any) => image.image_url !== null);
+  if (Array.isArray(fixedJob.images)) {
+    fixedJob.images = fixedJob.images.map((img: any) => {
+      if (img && typeof img === 'object') {
+        return {
+          ...img,
+          image_url: fixImageUrl(img.image_url)
+        };
+      }
+      return img;
+    });
   }
   
   // Fix profile_image
-  if (fixedJob.profile_image) {
-    fixedJob.profile_image = fixImageUrl(fixedJob.profile_image);
+  if (fixedJob.profile_image && typeof fixedJob.profile_image === 'object') {
+    fixedJob.profile_image = {
+      ...fixedJob.profile_image,
+      profile_image: fixImageUrl(fixedJob.profile_image.profile_image)
+    };
+  }
+  
+  // Fix user profile_image
+  if (fixedJob.user && typeof fixedJob.user === 'object') {
+    fixedJob.user = {
+      ...fixedJob.user,
+      profile_image: fixImageUrl(fixedJob.user.profile_image)
+    };
   }
   
   return fixedJob;
+}
+
+/**
+ * Creates a consistent image URL for any image source
+ */
+export function createImageUrl(imageSource: string | null | undefined, fallbackPath?: string): string | null {
+  if (!imageSource) {
+    return fallbackPath ? fallbackPath : null;
+  }
+  
+  return fixImageUrl(imageSource);
+}
+
+/**
+ * Validates if an image URL is accessible
+ */
+export async function validateImageUrl(url: string): Promise<boolean> {
+  try {
+    const response = await fetch(url, { method: 'HEAD' });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }
 
 /**

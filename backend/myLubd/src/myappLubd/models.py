@@ -82,6 +82,20 @@ class PreventiveMaintenance(models.Model):
         help_text="Image after maintenance"
     )
     
+    # JPEG versions for PDF generation compatibility
+    before_image_jpeg_path = models.CharField(
+        max_length=500,
+        null=True,
+        blank=True,
+        help_text="Path to JPEG version of the before image for PDF generation"
+    )
+    after_image_jpeg_path = models.CharField(
+        max_length=500,
+        null=True,
+        blank=True,
+        help_text="Path to JPEG version of the after image for PDF generation"
+    )
+    
     notes = models.TextField(blank=True, null=True)
     procedure = models.TextField(blank=True, null=True, help_text="Maintenance procedure details")
     created_by = models.ForeignKey(
@@ -103,10 +117,13 @@ class PreventiveMaintenance(models.Model):
     def __str__(self):
         return f"PM {self.pm_id} - {self.pmtitle}"
 
-    def process_image(self, image_file):
-        """Process and resize the image, converting it to WebP format."""
+    def process_image(self, image_file, quality=85):
+        """
+        Process and resize the image, creating both WebP and JPEG versions.
+        WebP for web display, JPEG for PDF generation compatibility.
+        """
         if not image_file:
-            return None, None
+            return None, None, None
             
         try:
             img = Image.open(image_file)
@@ -125,23 +142,33 @@ class PreventiveMaintenance(models.Model):
             if img.mode != 'RGB':
                 img = img.convert('RGB')
 
-            # Create BytesIO object for the processed image
-            output = BytesIO()
+            # Create both WebP and JPEG versions
+            webp_output = BytesIO()
+            jpeg_output = BytesIO()
 
-            # Save as WebP
-            img.save(output, 'WEBP', quality=85, optimize=True)
-            output.seek(0)
+            # Save as WebP (for web display)
+            img.save(webp_output, 'WEBP', quality=quality, method=6)
+            webp_output.seek(0)
+
+            # Save as JPEG (for PDF generation)
+            img.save(jpeg_output, 'JPEG', quality=quality, optimize=True)
+            jpeg_output.seek(0)
 
             # Generate unique filename
             random_name = get_random_string(12)
-            webp_name = f'maintenance_pm_images/{timezone.now().strftime("%Y/%m")}/{random_name}.webp'
+            webp_name = f'{random_name}.webp'
+            jpeg_name = f'{random_name}.jpg'
 
-            # Return the processed image and name
-            return ContentFile(output.getvalue()), webp_name
+            return {
+                'webp': ContentFile(webp_output.getvalue()),
+                'jpeg': ContentFile(jpeg_output.getvalue()),
+                'webp_name': webp_name,
+                'jpeg_name': jpeg_name
+            }
             
         except Exception as e:
             print(f"Error processing image: {e}")
-            return None, None
+            return None, None, None
 
     def save(self, *args, **kwargs):
         # Generate PM ID if not set
@@ -156,16 +183,64 @@ class PreventiveMaintenance(models.Model):
         
         # Process before_image if it's been changed
         if hasattr(self, '_before_image_changed') and self._before_image_changed:
-            processed_image, webp_name = self.process_image(self.before_image)
-            if processed_image and webp_name:
-                self.before_image.save(webp_name, processed_image, save=False)
+            processed_images = self.process_image(self.before_image)
+            if processed_images:
+                # Save the WebP version (for web display)
+                self.before_image.save(
+                    processed_images['webp_name'],
+                    processed_images['webp'],
+                    save=False
+                )
+                
+                # Save the JPEG version (for PDF generation)
+                jpeg_path = f'maintenance_pm_images/{processed_images["jpeg_name"]}'
+                jpeg_full_path = os.path.join(settings.MEDIA_ROOT, jpeg_path)
+                
+                # Ensure directory exists
+                os.makedirs(os.path.dirname(jpeg_full_path), exist_ok=True)
+                
+                # Save JPEG file
+                with open(jpeg_full_path, 'wb') as f:
+                    f.write(processed_images['jpeg'].read())
+                
+                # Store JPEG path for PDF generation
+                self.before_image_jpeg_path = jpeg_path
+                
+                # Reset the processed images
+                processed_images['webp'].close()
+                processed_images['jpeg'].close()
+                
             self._before_image_changed = False
             
         # Process after_image if it's been changed
         if hasattr(self, '_after_image_changed') and self._after_image_changed:
-            processed_image, webp_name = self.process_image(self.after_image)
-            if processed_image and webp_name:
-                self.after_image.save(webp_name, processed_image, save=False)
+            processed_images = self.process_image(self.after_image)
+            if processed_images:
+                # Save the WebP version (for web display)
+                self.after_image.save(
+                    processed_images['webp_name'],
+                    processed_images['webp'],
+                    save=False
+                )
+                
+                # Save the JPEG version (for PDF generation)
+                jpeg_path = f'maintenance_pm_images/{processed_images["jpeg_name"]}'
+                jpeg_full_path = os.path.join(settings.MEDIA_ROOT, jpeg_path)
+                
+                # Ensure directory exists
+                os.makedirs(os.path.dirname(jpeg_full_path), exist_ok=True)
+                
+                # Save JPEG file
+                with open(jpeg_full_path, 'wb') as f:
+                    f.write(processed_images['jpeg'].read())
+                
+                # Store JPEG path for PDF generation
+                self.after_image_jpeg_path = jpeg_path
+                
+                # Reset the processed images
+                processed_images['webp'].close()
+                processed_images['jpeg'].close()
+                
             self._after_image_changed = False
             
         super().save(*args, **kwargs)
@@ -256,7 +331,7 @@ def get_upload_path(instance, filename):
     """Generate a unique path for uploaded files"""
     ext = Path(filename).suffix
     random_filename = get_random_string(length=12)
-    return f'maintenance_job_images/{timezone.now().strftime("%Y/%m")}/{random_filename}{ext}'
+    return f'{random_filename}{ext}'
 
 
 class ImageProcessor:
@@ -392,6 +467,14 @@ class JobImage(models.Model):
         auto_now_add=True,
         help_text="Timestamp when the image was uploaded"
     )
+    
+    # JPEG version for PDF generation compatibility
+    jpeg_path = models.CharField(
+        max_length=500,
+        null=True,
+        blank=True,
+        help_text="Path to JPEG version of the image for PDF generation"
+    )
 
     class Meta:
         ordering = ['-uploaded_at']
@@ -403,7 +486,8 @@ class JobImage(models.Model):
 
     def process_image(self, image_file, quality=85):
         """
-        Process and resize the image, converting it to WebP format.
+        Process and resize the image, creating both WebP and JPEG versions.
+        WebP for web display, JPEG for PDF generation compatibility.
         """
         try:
             img = Image.open(image_file)
@@ -422,14 +506,22 @@ class JobImage(models.Model):
             if img.mode != 'RGB':
                 img = img.convert('RGB')
 
-            # Create BytesIO object for the processed image
-            output = BytesIO()
+            # Create both WebP and JPEG versions
+            webp_output = BytesIO()
+            jpeg_output = BytesIO()
 
-            # Save as WebP
-            img.save(output, 'WEBP', quality=quality, method=6)
-            output.seek(0)
+            # Save as WebP (for web display)
+            img.save(webp_output, 'WEBP', quality=quality, method=6)
+            webp_output.seek(0)
 
-            return output
+            # Save as JPEG (for PDF generation)
+            img.save(jpeg_output, 'JPEG', quality=quality, optimize=True)
+            jpeg_output.seek(0)
+
+            return {
+                'webp': webp_output,
+                'jpeg': jpeg_output
+            }
         except Exception as e:
             raise Exception(f"Error processing image: {e}")
 
@@ -439,26 +531,43 @@ class JobImage(models.Model):
         # Process and convert image only if it's a new image
         if is_new and self.image:
             try:
-                # Process and convert image
-                processed_image = self.process_image(self.image)
+                # Process and convert image to both formats
+                processed_images = self.process_image(self.image)
 
-                # Generate filename for WebP version inside upload_to path with year/month
-                timestamp_path = timezone.now().strftime("%Y/%m")
+                # Generate filenames for both versions
                 base_name = Path(self.image.name).stem
-                webp_name = f'maintenance_job_images/{timestamp_path}/{base_name}.webp'
+                webp_name = f'{base_name}.webp'
+                jpeg_name = f'{base_name}.jpg'
 
-                # Save the WebP version of the image
+                # Save the WebP version (for web display)
                 self.image.save(
                     webp_name,
-                    ContentFile(processed_image.getvalue()),
+                    ContentFile(processed_images['webp'].getvalue()),
                     save=False
                 )
 
-                # Close the processed image to free memory
-                processed_image.close()
+                # Save the JPEG version (for PDF generation)
+                jpeg_path = f'{self.image.field.upload_to}/{jpeg_name}'
+                jpeg_full_path = os.path.join(settings.MEDIA_ROOT, jpeg_path)
+                
+                # Ensure directory exists
+                os.makedirs(os.path.dirname(jpeg_full_path), exist_ok=True)
+                
+                # Save JPEG file
+                with open(jpeg_full_path, 'wb') as f:
+                    f.write(processed_images['jpeg'].getvalue())
+
+                # Store JPEG path for PDF generation
+                self.jpeg_path = jpeg_path
+
+                # Close the processed images to free memory
+                processed_images['webp'].close()
+                processed_images['jpeg'].close()
 
             except Exception as e:
-                print(f"Error processing image: {e}")
+                logger.error(f"Error processing image: {e}")
+                # Don't fail the save if image processing fails
+                pass
 
         # Call the parent save method to store the object in the database
         super().save(*args, **kwargs)

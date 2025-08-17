@@ -59,6 +59,20 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
   const { maintenanceItems, fetchMaintenanceItems, topics } = usePreventiveMaintenance();
   const maintenanceData = maintenanceItems || [];
   
+  // Debug: Log maintenance data to see image URLs
+  useEffect(() => {
+    if (maintenanceData.length > 0) {
+      console.log('PDF Debug - Maintenance data received:', maintenanceData.map(item => ({
+        id: item.id,
+        pm_id: item.pm_id,
+        before_image_url: item.before_image_url,
+        after_image_url: item.after_image_url,
+        hasBeforeImage: !!item.before_image_url,
+        hasAfterImage: !!item.after_image_url
+      })));
+    }
+  }, [maintenanceData]);
+  
   // Initialize filters with URL parameters or defaults
   const [filterStatus, setFilterStatus] = useState(initialFilters?.status || 'all');
   const [filterFrequency, setFilterFrequency] = useState(initialFilters?.frequency || 'all');
@@ -70,7 +84,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
   const [searchTerm, setSearchTerm] = useState(initialFilters?.search || '');
   const [includeCompleted, setIncludeCompleted] = useState(true);
   const [includeDetails, setIncludeDetails] = useState(true);
-  const [includeImages, setIncludeImages] = useState(false);
+  const [includeImages, setIncludeImages] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const [imageDataUrls, setImageDataUrls] = useState<{[key: string]: string}>({});
@@ -92,11 +106,49 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
     return (topics as number[]).join(', ');
   };
 
-  // Helper function to get safe image URL
-  const getSafeImageUrl = (imageUrl: string | null | undefined): string | undefined => {
+  // Helper function to get safe image URL with WebP to JPEG conversion for PDF compatibility
+  const getSafeImageUrl = async (imageUrl: string | null | undefined): Promise<string | undefined> => {
     if (!imageUrl) return undefined;
-    const url = getImageUrl(imageUrl);
-    return url || undefined;
+    
+    console.log('PDF Debug - Processing image URL:', imageUrl);
+    
+    let fullUrl: string;
+    
+    // If it's already a full URL, use it directly
+    if (imageUrl && imageUrl.startsWith('http')) {
+      console.log('PDF Debug - Using full URL:', imageUrl);
+      fullUrl = imageUrl;
+    } else if (imageUrl && imageUrl.startsWith('/media/')) {
+      // If it's a relative URL, construct the full URL
+      const baseUrl = process.env.NEXT_PUBLIC_MEDIA_URL || 'http://localhost:8000';
+      fullUrl = `${baseUrl}${imageUrl}`;
+      console.log('PDF Debug - Constructed full URL:', fullUrl);
+    } else {
+      // Try the getImageUrl function as fallback
+      const url = getImageUrl(imageUrl);
+      console.log('PDF Debug - getImageUrl result:', url);
+      if (!url) return undefined;
+      fullUrl = url;
+    }
+    
+    // Check if the image is WebP format and convert to JPEG for better PDF compatibility
+    const imageExtension = fullUrl.split('.').pop()?.toLowerCase();
+    if (imageExtension === 'webp') {
+      try {
+        console.log('PDF Debug - Converting WebP to JPEG for PDF compatibility');
+        // Import the conversion function dynamically to avoid SSR issues
+        const { convertWebPToJPEG } = await import('@/app/lib/imageUtils');
+        const jpegDataUrl = await convertWebPToJPEG(fullUrl);
+        console.log('PDF Debug - WebP converted to JPEG successfully');
+        return jpegDataUrl;
+      } catch (error) {
+        console.error('PDF Debug - Error converting WebP to JPEG:', error);
+        // Return original URL as fallback
+        return fullUrl;
+      }
+    }
+    
+    return fullUrl;
   };
 
   // ✅ Updated getUniqueMachines function to provide better options
@@ -181,7 +233,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
   // Convert image URL to base64 with proper proxy handling
   const convertImageToBase64 = async (imageUrl: string): Promise<string> => {
     try {
-      console.log('Converting image to base64:', imageUrl);
+      console.log('PDF Debug - Converting image to base64:', imageUrl);
       
       // Create a canvas to convert the image
       return new Promise((resolve, reject) => {
@@ -190,6 +242,12 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
         
         img.onload = () => {
           try {
+            console.log('PDF Debug - Image loaded for conversion:', {
+              naturalWidth: img.naturalWidth,
+              naturalHeight: img.naturalHeight,
+              src: img.src
+            });
+            
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
             
@@ -199,28 +257,30 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
             if (ctx) {
               ctx.drawImage(img, 0, 0);
               const dataURL = canvas.toDataURL('image/jpeg', 0.8);
-              console.log('Image converted successfully to base64');
+              console.log('PDF Debug - Image converted successfully to base64, length:', dataURL.length);
               resolve(dataURL);
             } else {
-              console.error('Could not get canvas context');
+              console.error('PDF Debug - Could not get canvas context');
               resolve(imageUrl);
             }
           } catch (error) {
-            console.error('Error drawing image to canvas:', error);
+            console.error('PDF Debug - Error drawing image to canvas:', error);
             resolve(imageUrl);
           }
         };
         
         img.onerror = (error) => {
-          console.error('Error loading image:', error);
+          console.error('PDF Debug - Error loading image for conversion:', error);
+          console.error('PDF Debug - Failed image URL:', imageUrl);
           resolve(imageUrl); // Fallback to original URL
         };
         
         // Set source after event listeners
+        console.log('PDF Debug - Setting image source for conversion:', imageUrl);
         img.src = imageUrl;
       });
     } catch (error) {
-      console.error('Error in convertImageToBase64:', error);
+      console.error('PDF Debug - Error in convertImageToBase64:', error);
       return imageUrl;
     }
   };
@@ -343,24 +403,42 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
 
       // Wait for images to load if they're included
       if (includeImages) {
-        console.log('Waiting for images to load...');
+        console.log('PDF Debug - Waiting for images to load...');
         const images = element.querySelectorAll('img');
+        console.log('PDF Debug - Found images in DOM:', images.length);
         
-        await Promise.all(Array.from(images).map((img) => {
+        // Log all image details
+        Array.from(images).forEach((img, index) => {
+          console.log(`PDF Debug - Image ${index}:`, {
+            src: img.src,
+            alt: img.alt,
+            width: img.width,
+            height: img.height,
+            naturalWidth: img.naturalWidth,
+            naturalHeight: img.naturalHeight,
+            complete: img.complete,
+            display: img.style.display,
+            visible: img.offsetParent !== null,
+            parentElement: img.parentElement?.tagName
+          });
+        });
+        
+        await Promise.all(Array.from(images).map((img, index) => {
           return new Promise((resolve) => {
             if (img.complete && img.naturalHeight !== 0) {
-              console.log('Image already loaded:', img.src.substring(0, 50) + '...');
+              console.log(`PDF Debug - Image ${index} already loaded:`, img.src.substring(0, 50) + '...');
               resolve(img);
             } else {
-              console.log('Waiting for image to load:', img.src.substring(0, 50) + '...');
+              console.log(`PDF Debug - Waiting for image ${index} to load:`, img.src.substring(0, 50) + '...');
               
               const onLoad = () => {
-                console.log('Image loaded successfully');
+                console.log(`PDF Debug - Image ${index} loaded successfully`);
                 resolve(img);
               };
               
-              const onError = () => {
-                console.warn('Image failed to load');
+              const onError = (error) => {
+                console.error(`PDF Debug - Image ${index} failed to load:`, error);
+                console.error(`PDF Debug - Failed image src:`, img.src);
                 resolve(img);
               };
               
@@ -369,7 +447,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
               
               // Timeout after 10 seconds
               setTimeout(() => {
-                console.warn('Image load timeout');
+                console.warn(`PDF Debug - Image ${index} load timeout`);
                 resolve(img);
               }, 10000);
             }
@@ -377,7 +455,10 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
         }));
         
         // Additional wait for rendering
+        console.log('PDF Debug - Additional 2 second wait for rendering...');
         await new Promise(resolve => setTimeout(resolve, 2000));
+      } else {
+        console.log('PDF Debug - Images not included in PDF generation');
       }
 
       console.log('Capturing content with html2canvas...');
@@ -975,10 +1056,31 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
                </div>
              )}
 
-             {includeImages && (item.before_image_url || item.after_image_url) && (
-               <div className="border-t border-gray-200 pt-3 mt-3">
-                 <h4 className="font-medium text-gray-900 mb-3">Images:</h4>
-                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+             {(() => {
+               console.log('PDF Debug - Image section for item:', {
+                 id: item.id,
+                 pm_id: item.pm_id,
+                 before_image_url: item.before_image_url,
+                 after_image_url: item.after_image_url,
+                 includeImages: includeImages,
+                 hasBeforeImage: !!item.before_image_url,
+                 hasAfterImage: !!item.after_image_url
+               });
+               
+               if (!includeImages) {
+                 console.log('PDF Debug - Images disabled by includeImages setting');
+                 return null;
+               }
+               
+               if (!item.before_image_url && !item.after_image_url) {
+                 console.log('PDF Debug - No image URLs found for this item');
+                 return null;
+               }
+               
+               return (
+                 <div className="border-t border-gray-200 pt-3 mt-3">
+                   <h4 className="font-medium text-gray-900 mb-3">Images:</h4>
+                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                    {item.before_image_url && (
                      <div>
                        <p className="text-sm font-medium text-gray-700 mb-2">Before:</p>
@@ -995,11 +1097,14 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
                          }}
                          crossOrigin="anonymous"
                          onLoad={(e) => {
-                           console.log('Before image loaded for item:', item.id);
+                           console.log('PDF Debug - Before image loaded successfully for item:', item.id);
+                           console.log('PDF Debug - Image source:', e.currentTarget.src);
                            e.currentTarget.style.backgroundColor = 'transparent';
                          }}
                          onError={(e) => {
-                           console.warn('Failed to load before image for item:', item.id);
+                           console.error('PDF Debug - Before image failed to load for item:', item.id);
+                           console.error('PDF Debug - Failed URL:', e.currentTarget.src);
+                           console.error('PDF Debug - Error details:', e);
                            e.currentTarget.style.display = 'none';
                          }}
                        />
@@ -1033,7 +1138,9 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
                    )}
                  </div>
                </div>
-             )}
+                 );
+               }
+             })()}
            </div>
          ))}
        </div>

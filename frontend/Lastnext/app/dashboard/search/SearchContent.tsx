@@ -47,7 +47,7 @@ export default function SearchContent() {
         // Fetch jobs with proper error handling
         let jobsData: Job[] = [];
         try {
-          const jobsRes = await fetch('/api/jobs', { headers });
+          const jobsRes = await fetch('/jobs', { headers });
           if (jobsRes.ok) {
             jobsData = await jobsRes.json();
             // Ensure we have an array
@@ -65,7 +65,7 @@ export default function SearchContent() {
         // Fetch properties with proper error handling
         let propertiesData: Property[] = [];
         try {
-          const propertiesRes = await fetch('/api/properties', { headers });
+          const propertiesRes = await fetch('/properties', { headers });
           if (propertiesRes.ok) {
             propertiesData = await propertiesRes.json();
             // Ensure we have an array
