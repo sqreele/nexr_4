@@ -210,6 +210,7 @@ export default function JobActions({
             filter={currentTab}
             selectedProperty={selectedProperty}
             propertyName={propertyName}
+            properties={properties}
             includeImages={true}
             includeDetails={true}
           />

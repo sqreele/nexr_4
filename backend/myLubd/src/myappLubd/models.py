@@ -69,14 +69,14 @@ class PreventiveMaintenance(models.Model):
     # Direct ImageFields instead of ForeignKey to JobImage
     before_image = models.ImageField(
         upload_to='maintenance_pm_images/%Y/%m/',
-        validators=[FileExtensionValidator(['png', 'jpg', 'jpeg', 'gif', 'webp'])],
+        validators=[FileExtensionValidator(['png', 'jpg', 'jpeg', 'gif'])],
         null=True,
         blank=True,
         help_text="Image before maintenance"
     )
     after_image = models.ImageField(
         upload_to='maintenance_pm_images/%Y/%m/',
-        validators=[FileExtensionValidator(['png', 'jpg', 'jpeg', 'gif', 'webp'])],
+        validators=[FileExtensionValidator(['png', 'jpg', 'jpeg', 'gif'])],
         null=True,
         blank=True,
         help_text="Image after maintenance"
@@ -119,11 +119,10 @@ class PreventiveMaintenance(models.Model):
 
     def process_image(self, image_file, quality=85):
         """
-        Process and resize the image, creating both WebP and JPEG versions.
-        WebP for web display, JPEG for PDF generation compatibility.
+        Process and resize the image, creating JPEG version for PDF generation compatibility.
         """
         if not image_file:
-            return None, None, None
+            return None, None
             
         try:
             img = Image.open(image_file)
@@ -142,13 +141,8 @@ class PreventiveMaintenance(models.Model):
             if img.mode != 'RGB':
                 img = img.convert('RGB')
 
-            # Create both WebP and JPEG versions
-            webp_output = BytesIO()
+            # Create JPEG version
             jpeg_output = BytesIO()
-
-            # Save as WebP (for web display)
-            img.save(webp_output, 'WEBP', quality=quality, method=6)
-            webp_output.seek(0)
 
             # Save as JPEG (for PDF generation)
             img.save(jpeg_output, 'JPEG', quality=quality, optimize=True)
@@ -156,19 +150,16 @@ class PreventiveMaintenance(models.Model):
 
             # Generate unique filename
             random_name = get_random_string(12)
-            webp_name = f'{random_name}.webp'
             jpeg_name = f'{random_name}.jpg'
 
             return {
-                'webp': ContentFile(webp_output.getvalue()),
                 'jpeg': ContentFile(jpeg_output.getvalue()),
-                'webp_name': webp_name,
                 'jpeg_name': jpeg_name
             }
             
         except Exception as e:
             print(f"Error processing image: {e}")
-            return None, None, None
+            return None, None
 
     def save(self, *args, **kwargs):
         # Generate PM ID if not set
@@ -185,13 +176,6 @@ class PreventiveMaintenance(models.Model):
         if hasattr(self, '_before_image_changed') and self._before_image_changed:
             processed_images = self.process_image(self.before_image)
             if processed_images:
-                # Save the WebP version (for web display)
-                self.before_image.save(
-                    processed_images['webp_name'],
-                    processed_images['webp'],
-                    save=False
-                )
-                
                 # Save the JPEG version (for PDF generation)
                 jpeg_path = f'maintenance_pm_images/{processed_images["jpeg_name"]}'
                 jpeg_full_path = os.path.join(settings.MEDIA_ROOT, jpeg_path)
@@ -207,7 +191,6 @@ class PreventiveMaintenance(models.Model):
                 self.before_image_jpeg_path = jpeg_path
                 
                 # Reset the processed images
-                processed_images['webp'].close()
                 processed_images['jpeg'].close()
                 
             self._before_image_changed = False
@@ -216,13 +199,6 @@ class PreventiveMaintenance(models.Model):
         if hasattr(self, '_after_image_changed') and self._after_image_changed:
             processed_images = self.process_image(self.after_image)
             if processed_images:
-                # Save the WebP version (for web display)
-                self.after_image.save(
-                    processed_images['webp_name'],
-                    processed_images['webp'],
-                    save=False
-                )
-                
                 # Save the JPEG version (for PDF generation)
                 jpeg_path = f'maintenance_pm_images/{processed_images["jpeg_name"]}'
                 jpeg_full_path = os.path.join(settings.MEDIA_ROOT, jpeg_path)
@@ -238,7 +214,6 @@ class PreventiveMaintenance(models.Model):
                 self.after_image_jpeg_path = jpeg_path
                 
                 # Reset the processed images
-                processed_images['webp'].close()
                 processed_images['jpeg'].close()
                 
             self._after_image_changed = False
@@ -334,25 +309,7 @@ def get_upload_path(instance, filename):
     return f'{random_filename}{ext}'
 
 
-class ImageProcessor:
-    @staticmethod
-    def process_image(image, max_width=200, max_height=100, quality=85):
-        """Process and optimize images"""
-        try:
-            img = Image.open(image)
-            if img.mode in ('RGBA', 'P'):
-                img = img.convert('RGB')
-            aspect = img.width / img.height
-            new_width = min(max_width, img.width)
-            new_height = min(max_height, int(new_width / aspect))
-            img = img.resize((new_width, new_height), Image.Resampling.LANCZOS)
-            output = BytesIO()
-            img.save(output, format='WEBP', quality=quality, optimize=True)
-            output.seek(0)
-            return output
-        except Exception as e:
-            print(f"Image processing failed: {e}")
-            return None
+
 
 
 class Property(models.Model):
@@ -449,7 +406,7 @@ class JobImage(models.Model):
 
     image = models.ImageField(
         upload_to='maintenance_job_images/%Y/%m/',
-        validators=[FileExtensionValidator(['png', 'jpg', 'jpeg', 'gif', 'webp'])],
+        validators=[FileExtensionValidator(['png', 'jpg', 'jpeg', 'gif'])],
         null=True,
         blank=True,
         help_text="Uploaded image file"
@@ -486,8 +443,7 @@ class JobImage(models.Model):
 
     def process_image(self, image_file, quality=85):
         """
-        Process and resize the image, creating both WebP and JPEG versions.
-        WebP for web display, JPEG for PDF generation compatibility.
+        Process and resize the image, creating JPEG version for PDF generation compatibility.
         """
         try:
             img = Image.open(image_file)
@@ -506,20 +462,14 @@ class JobImage(models.Model):
             if img.mode != 'RGB':
                 img = img.convert('RGB')
 
-            # Create both WebP and JPEG versions
-            webp_output = BytesIO()
+            # Create JPEG version
             jpeg_output = BytesIO()
-
-            # Save as WebP (for web display)
-            img.save(webp_output, 'WEBP', quality=quality, method=6)
-            webp_output.seek(0)
 
             # Save as JPEG (for PDF generation)
             img.save(jpeg_output, 'JPEG', quality=quality, optimize=True)
             jpeg_output.seek(0)
 
             return {
-                'webp': webp_output,
                 'jpeg': jpeg_output
             }
         except Exception as e:
@@ -531,20 +481,12 @@ class JobImage(models.Model):
         # Process and convert image only if it's a new image
         if is_new and self.image:
             try:
-                # Process and convert image to both formats
+                # Process and convert image to JPEG format
                 processed_images = self.process_image(self.image)
 
-                # Generate filenames for both versions
+                # Generate filename for JPEG version
                 base_name = Path(self.image.name).stem
-                webp_name = f'{base_name}.webp'
                 jpeg_name = f'{base_name}.jpg'
-
-                # Save the WebP version (for web display)
-                self.image.save(
-                    webp_name,
-                    ContentFile(processed_images['webp'].getvalue()),
-                    save=False
-                )
 
                 # Save the JPEG version (for PDF generation)
                 jpeg_path = f'{self.image.field.upload_to}/{jpeg_name}'
@@ -558,10 +500,9 @@ class JobImage(models.Model):
                     f.write(processed_images['jpeg'].getvalue())
 
                 # Store JPEG path for PDF generation
-                self.jpeg_path = jpeg_path
+                self.jpeg_path = jpeg_name
 
                 # Close the processed images to free memory
-                processed_images['webp'].close()
                 processed_images['jpeg'].close()
 
             except Exception as e:
@@ -734,18 +675,18 @@ class UserProfile(models.Model):
                     output_size = (300, 300)
                     img.thumbnail(output_size, Image.Resampling.LANCZOS)
 
-                # Save as WebP
+                # Save as JPEG
                 output = BytesIO()
-                img.save(output, format='WEBP', quality=85, optimize=True)
+                img.save(output, format='JPEG', quality=85, optimize=True)
                 output.seek(0)
 
                 # Generate unique filename
                 random_name = get_random_string(12)
-                webp_name = f'profile_images/{random_name}.webp'
+                jpeg_name = f'profile_images/{random_name}.jpg'
 
                 # Save the processed image
                 self.profile_image.save(
-                    webp_name,
+                    jpeg_name,
                     ContentFile(output.getvalue()),
                     save=False
                 )

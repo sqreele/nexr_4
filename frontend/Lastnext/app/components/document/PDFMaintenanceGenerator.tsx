@@ -106,7 +106,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
     return (topics as number[]).join(', ');
   };
 
-  // Helper function to get safe image URL with WebP to JPEG conversion for PDF compatibility
+  // Helper function to get safe image URL for PDF compatibility
   const getSafeImageUrl = async (imageUrl: string | null | undefined): Promise<string | undefined> => {
     if (!imageUrl) return undefined;
     
@@ -131,22 +131,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
       fullUrl = url;
     }
     
-    // Check if the image is WebP format and convert to JPEG for better PDF compatibility
-    const imageExtension = fullUrl.split('.').pop()?.toLowerCase();
-    if (imageExtension === 'webp') {
-      try {
-        console.log('PDF Debug - Converting WebP to JPEG for PDF compatibility');
-        // Import the conversion function dynamically to avoid SSR issues
-        const { convertWebPToJPEG } = await import('@/app/lib/imageUtils');
-        const jpegDataUrl = await convertWebPToJPEG(fullUrl);
-        console.log('PDF Debug - WebP converted to JPEG successfully');
-        return jpegDataUrl;
-      } catch (error) {
-        console.error('PDF Debug - Error converting WebP to JPEG:', error);
-        // Return original URL as fallback
-        return fullUrl;
-      }
-    }
+
     
     return fullUrl;
   };

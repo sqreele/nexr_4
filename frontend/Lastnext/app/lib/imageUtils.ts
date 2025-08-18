@@ -263,10 +263,10 @@ export interface MaintenanceImage {
   export const processImageForPDF = async (file: File): Promise<string> => {
     // Validate file
     const maxSize = 10 * 1024 * 1024; // 10MB
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png'];
     
     if (!allowedTypes.includes(file.type.toLowerCase())) {
-      throw new Error(`Invalid file type: ${file.type}. Please upload JPEG, PNG, or WebP images.`);
+      throw new Error(`Invalid file type: ${file.type}. Please upload JPEG or PNG images.`);
     }
     
     if (file.size > maxSize) {
@@ -351,80 +351,3 @@ export interface MaintenanceImage {
     }
   };
 
-  /**
-   * Convert WebP image to JPEG format for PDF compatibility
-   * @param webpUrl - URL of the WebP image
-   * @returns Promise<string> - Data URL of the converted JPEG image
-   */
-  export const convertWebPToJPEG = async (webpUrl: string): Promise<string> => {
-    try {
-      // Create a canvas element
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      
-      if (!ctx) {
-        throw new Error('Canvas context not available');
-      }
-
-      // Create an image element
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      
-      // Wait for image to load
-      await new Promise((resolve, reject) => {
-        img.onload = resolve;
-        img.onerror = reject;
-        img.src = webpUrl;
-      });
-
-      // Set canvas dimensions
-      canvas.width = img.width;
-      canvas.height = img.height;
-
-      // Draw the image on canvas
-      ctx.drawImage(img, 0, 0);
-
-      // Convert to JPEG data URL
-      const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.85);
-      
-      return jpegDataUrl;
-    } catch (error) {
-      console.error('Error converting WebP to JPEG:', error);
-      throw error;
-    }
-  };
-
-  /**
-   * Get PDF-compatible image URL - converts WebP to JPEG if needed
-   * @param imageUrl - Original image URL
-   * @param jpegPath - Optional JPEG path from backend
-   * @returns Promise<string> - PDF-compatible image URL
-   */
-  export const getPDFCompatibleImageUrl = async (
-    imageUrl: string, 
-    jpegPath?: string
-  ): Promise<string> => {
-    try {
-      // If JPEG path is available, use it directly
-      if (jpegPath) {
-        const baseUrl = process.env.NEXT_PUBLIC_MEDIA_URL || 'http://localhost:8000';
-        return `${baseUrl}${jpegPath}`;
-      }
-
-      // Check if the image is WebP format
-      const imageExtension = imageUrl.split('.').pop()?.toLowerCase();
-      
-      if (imageExtension === 'webp') {
-        // Convert WebP to JPEG for PDF compatibility
-        const jpegDataUrl = await convertWebPToJPEG(imageUrl);
-        return jpegDataUrl;
-      }
-
-      // For other supported formats, return as-is
-      return imageUrl;
-    } catch (error) {
-      console.error('Error getting PDF-compatible image URL:', error);
-      // Return original URL as fallback
-      return imageUrl;
-    }
-  };

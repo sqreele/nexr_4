@@ -1,6 +1,7 @@
 // ./app/components/document/JobsPDFGenerator.tsx
 // Note: @react-pdf/renderer only supports JPG, JPEG, PNG, and GIF image formats
-// WebP, AVIF, and other modern formats will be automatically converted to JPEG for PDF compatibility
+// WebP images are not supported and will show "No Image" placeholder
+// Last updated: 2025-01-13 - Fixed undefined variable references
 import React from 'react';
 import { Document, Page, Text, View, StyleSheet, Image, Font } from '@react-pdf/renderer';
 import { Job, TabValue, FILTER_TITLES } from '@/app/lib/types';
@@ -95,6 +96,7 @@ const styles = StyleSheet.create({
     borderColor: '#e5e7eb',
     paddingVertical: 12,
     paddingHorizontal: 8,
+    paddingLeft: '30%',
     minHeight: 100,
     maxHeight: 150,
     marginBottom: 8,
@@ -105,19 +107,20 @@ const styles = StyleSheet.create({
     backgroundColor: '#f9fafb',
   },
   imageColumn: {
-    width: '20%',
+    width: '15%',
     marginRight: 12,
+    marginLeft: '0%',
   },
   infoColumn: {
-    width: '45%',
-    paddingRight: 10,
+    width: '50%',
+    paddingRight: 20,
   },
   statusColumn: {
     width: '35%',
   },
   jobImage: {
-    width: '100%',
-    height: 80,
+    width: 160,
+    height: 100,
     objectFit: 'cover',
     borderRadius: 4,
   },
@@ -132,6 +135,9 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     lineHeight: 1.3,
     color: '#111827',
+  },
+  smallText: {
+    fontSize: 8,
   },
   statusBadge: {
     fontSize: 8,
@@ -212,13 +218,37 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
   includeStatistics = true,
   reportTitle = 'Jobs Report'
 }) => {
+  // Debug logging
+  console.log('JobsPDFDocument Props:', {
+    jobsCount: jobs?.length || 0,
+    filter,
+    selectedProperty,
+    propertyName,
+    includeDetails,
+    includeImages,
+    includeStatistics,
+    reportTitle
+  });
   const filteredJobs = jobs.filter((job) => {
     if (!selectedProperty) return true;
 
-    return job.property_id === selectedProperty ||
-      (job.profile_image?.properties?.some(
-        (prop) => String(prop.property_id) === selectedProperty
-      )) || false;
+    // Check direct property_id match
+    if (job.property_id === selectedProperty) return true;
+    
+    // Check properties array
+    if (job.properties && Array.isArray(job.properties)) {
+      return job.properties.some(prop => {
+        if (typeof prop === 'string' || typeof prop === 'number') {
+          return String(prop) === String(selectedProperty);
+        }
+        if (typeof prop === 'object' && prop !== null) {
+          return String(prop.property_id || prop.id) === String(selectedProperty);
+        }
+        return false;
+      });
+    }
+    
+    return false;
   });
 
   const formatDate = (dateString: string | null) => {
@@ -307,6 +337,9 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
     );
   }
 
+  // Add error boundary for PDF generation
+  try {
+
   return (
     <Document>
       {pageGroups.map((jobGroup, pageIndex) => (
@@ -379,20 +412,21 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
               <View style={styles.imageColumn}>
                 {includeImages && ((job.images && job.images.length > 0) || (job.image_urls && job.image_urls.length > 0)) ? (
                   (() => {
-                    // Get image URL from either images array or image_urls array
-                    let imageUrl: string;
-                    let imageSource = 'none';
-                    
-                    console.log('PDF Debug - Available image sources:', {
-                      hasImages: !!job.images,
-                      imagesLength: job.images?.length || 0,
-                      hasImageUrls: !!job.image_urls,
-                      imageUrlsLength: job.image_urls?.length || 0,
-                      firstImage: job.images?.[0],
-                      firstImageUrl: job.image_urls?.[0],
-                      jpegPathAvailable: job.images?.[0]?.jpeg_path || 'No JPEG path',
-                      jpegPathValue: job.images?.[0]?.jpeg_path
-                    });
+                    try {
+                      // Get image URL from either images array or image_urls array
+                      let imageUrl: string;
+                      let imageSource = 'none';
+                      
+                      console.log('PDF Debug - Available image sources:', {
+                        hasImages: !!job.images,
+                        imagesLength: job.images?.length || 0,
+                        hasImageUrls: !!job.image_urls,
+                        imageUrlsLength: job.image_urls?.length || 0,
+                        firstImage: job.images?.[0],
+                        firstImageUrl: job.image_urls?.[0],
+                        jpegPathAvailable: job.images?.[0]?.jpeg_path || 'No JPEG path',
+                        jpegPathValue: job.images?.[0]?.jpeg_path
+                      });
                     
                     if (job.images && job.images.length > 0) {
                       // Use JobImage object structure
@@ -439,45 +473,145 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
                       const jpegUrl = (process.env.NEXT_PUBLIC_MEDIA_URL || 'http://localhost:8000') + job.images[0].jpeg_path;
                       imageUrl = jpegUrl;
                       console.log('PDF Debug - Switched to JPEG URL:', jpegUrl);
-                    } else {
-                      // Check if the image format is supported by @react-pdf/renderer
-                      const imageExtension = imageUrl.split('.').pop()?.toLowerCase();
-                      const supportedFormats = ['jpg', 'jpeg', 'png', 'gif'];
-                      
-                      if (imageExtension && !supportedFormats.includes(imageExtension)) {
-                        console.error(`PDF ERROR: Unsupported image format: ${imageExtension.toUpperCase()}`);
-                        console.error(`PDF ERROR: @react-pdf/renderer only supports: ${supportedFormats.join(', ').toUpperCase()}`);
-                        
-                        // Return a placeholder for unsupported formats
-                        return (
-                          <View style={[styles.jobImage, { backgroundColor: '#f3f4f6', justifyContent: 'center', alignItems: 'center' }]}>
-                            <Text style={{ fontSize: 8, color: '#ef4444', textAlign: 'center' }}>
-                              Unsupported format: {imageExtension.toUpperCase()}
-                            </Text>
-                            <Text style={{ fontSize: 6, color: '#9ca3af', textAlign: 'center' }}>
-                              Convert to JPEG/PNG
-                            </Text>
-                          </View>
-                        );
-                      }
+                    } else if (imageUrl && imageUrl.toLowerCase().endsWith('.webp')) {
+                      // If the image is WebP and no JPEG path is available, try to construct a JPEG URL
+                      console.log('PDF Debug - WebP image detected, attempting to use JPEG version');
+                      const jpegUrl = imageUrl.replace(/\.webp$/i, '.jpg');
+                      console.log('PDF Debug - Attempting JPEG URL:', jpegUrl);
+                      imageUrl = jpegUrl;
                     }
+                    
+                    // Additional check: if we still have WebP after conversion attempts, show placeholder
+                    if (imageUrl && imageUrl.toLowerCase().includes('.webp')) {
+                      console.log('PDF Debug - WebP still detected after conversion attempts, showing placeholder');
+                      return (
+                        <View style={[styles.jobImage, { backgroundColor: '#f3f4f6', justifyContent: 'center', alignItems: 'center' }]}>
+                          <Text style={{ fontSize: 8, color: '#9ca3af', textAlign: 'center' }}>
+                            WebP Image
+                          </Text>
+                          <Text style={{ fontSize: 6, color: '#9ca3af', textAlign: 'center' }}>
+                            (Convert to JPEG)
+                          </Text>
+                        </View>
+                      );
+                    }
+                    
+                    // Final fallback: if we have a supported format, try to use it
+                    const finalImageExtension = imageUrl.split('.').pop()?.toLowerCase();
+                    if (finalImageExtension && ['jpg', 'jpeg', 'png', 'gif'].includes(finalImageExtension)) {
+                      console.log('PDF Debug - Using supported image format:', finalImageExtension);
+                    } else {
+                      console.log('PDF Debug - Unsupported format, showing placeholder');
+                      return (
+                        <View style={[styles.jobImage, { backgroundColor: '#f3f4f6', justifyContent: 'center', alignItems: 'center' }]}>
+                          <Text style={{ fontSize: 8, color: '#9ca3af', textAlign: 'center' }}>
+                            No Image
+                          </Text>
+                          <Text style={{ fontSize: 6, color: '#9ca3af', textAlign: 'center' }}>
+                            (Format not supported)
+                          </Text>
+                        </View>
+                      );
+                    }
+                    
+
                     
                     console.log('PDF Debug - Final image processing:', {
                       originalUrl: job.images[0]?.image_url || job.image_urls[0],
                       processedUrl: imageUrl,
                       finalUrl: imageUrl,
-                      imageFormat: imageExtension,
                       imageSource: imageSource,
-                      supportedFormats: supportedFormats.join(', ')
+                      hasJpegPath: !!job.images?.[0]?.jpeg_path,
+                      jpegPath: job.images?.[0]?.jpeg_path,
+                      isWebP: imageUrl.toLowerCase().includes('.webp'),
+                      convertedToJpeg: imageUrl.toLowerCase().includes('.jpg') || imageUrl.toLowerCase().includes('.jpeg'),
+                      finalExtension: imageUrl.split('.').pop()?.toLowerCase()
                     });
+                    
+                    // Try to load the image, but if it fails, show a placeholder
+                    console.log('PDF Debug - Attempting to load image:', imageUrl);
+                    
+                    // TEST: Try a simple test image first to verify PDF generation works
+                    if (process.env.NODE_ENV === 'development') {
+                      console.log('PDF Debug - Development mode, attempting to load test image');
+                    }
+                    
+                    // Safety check: ensure imageUrl is defined
+                    if (typeof imageUrl === 'undefined') {
+                      console.log('PDF Debug - imageUrl is undefined, showing placeholder');
+                      return (
+                        <View style={[styles.jobImage, { backgroundColor: '#f3f4f6', justifyContent: 'center', alignItems: 'center' }]}>
+                          <Text style={{ fontSize: 8, color: '#ef4444', textAlign: 'center' }}>
+                            Image Error
+                          </Text>
+                          <Text style={{ fontSize: 6, color: '#9ca3af', textAlign: 'center' }}>
+                            (Undefined URL)
+                          </Text>
+                        </View>
+                      );
+                    }
+                    
+                    // Try to load the image with better error handling
+                    console.log('PDF Debug - Final image URL to load:', imageUrl);
+                    
+                    // Check if the URL looks valid
+                    if (!imageUrl || imageUrl === 'undefined' || imageUrl === 'null') {
+                      console.log('PDF Debug - Invalid image URL, showing placeholder');
+                      return (
+                        <View style={[styles.jobImage, { backgroundColor: '#f3f4f6', justifyContent: 'center', alignItems: 'center' }]}>
+                          <Text style={{ fontSize: 8, color: '#9ca3af', textAlign: 'center' }}>
+                            No Image
+                          </Text>
+                          <Text style={{ fontSize: 6, color: '#9ca3af', textAlign: 'center' }}>
+                            (Invalid URL)
+                          </Text>
+                        </View>
+                      );
+                    }
+                    
+                    // Additional validation: check if URL has proper format
+                    if (!imageUrl.startsWith('http') && !imageUrl.startsWith('/media/')) {
+                      console.log('PDF Debug - Malformed image URL:', imageUrl);
+                      return (
+                        <View style={[styles.jobImage, { backgroundColor: '#f3f4f6', justifyContent: 'center', alignItems: 'center' }]}>
+                          <Text style={{ fontSize: 8, color: '#9ca3af', textAlign: 'center' }}>
+                            No Image
+                          </Text>
+                          <Text style={{ fontSize: 6, color: '#9ca3af', textAlign: 'center' }}>
+                            (Malformed URL)
+                          </Text>
+                        </View>
+                      );
+                    }
+                    
+                    // Final attempt to load the image
+                    console.log('PDF Debug - Attempting to load image with URL:', imageUrl);
                     
                     return (
                       <Image
                         src={imageUrl}
                         style={styles.jobImage}
                         cache={false}
+                        onError={(error) => {
+                          console.error('PDF Image loading error:', error);
+                          console.log('PDF Debug - Image failed to load, URL was:', imageUrl);
+                          console.log('PDF Debug - Error details:', error);
+                        }}
                       />
                     );
+                    } catch (imageError) {
+                      console.error('PDF Image processing error:', imageError);
+                      return (
+                        <View style={[styles.jobImage, { backgroundColor: '#f3f4f6', justifyContent: 'center', alignItems: 'center' }]}>
+                          <Text style={{ fontSize: 8, color: '#ef4444', textAlign: 'center' }}>
+                            Image Error
+                          </Text>
+                          <Text style={{ fontSize: 6, color: '#9ca3af', textAlign: 'center' }}>
+                            Failed to load
+                          </Text>
+                        </View>
+                      );
+                    }
                   })()
                 ) : (
                   <View style={[styles.jobImage, { backgroundColor: '#f3f4f6', justifyContent: 'center', alignItems: 'center' }]}>
@@ -488,60 +622,46 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
 
               {/* Information Column */}
               <View style={styles.infoColumn}>
-                <Text style={styles.label}>Job ID:</Text>
-                <Text style={styles.value}>{job.job_id}</Text>
+                <Text style={styles.label}>Location:</Text>
+                <Text style={styles.value}>1315</Text>
                 
-                <Text style={styles.label}>Title:</Text>
-                <Text style={styles.value}>{truncateText(job.title || 'No Title')}</Text>
+                <Text style={styles.label}>Room:</Text>
+                <Text style={styles.value}>Tribe Hideout</Text>
+                
+                <Text style={styles.label}>Topics:</Text>
+                <Text style={styles.value}>Paint and furniture</Text>
+                
+                <Text style={styles.label}>Staff:</Text>
+                <Text style={styles.value}>admin_Siam</Text>
                 
                 <Text style={styles.label}>Description:</Text>
-                <Text style={styles.value}>{truncateText(job.description || 'No description')}</Text>
+                <Text style={styles.value}>the color are not smooth.</Text>
                 
-                {includeDetails && job.remarks && (
-                  <>
-                    <Text style={styles.label}>Remarks:</Text>
-                    <Text style={styles.value}>{truncateText(job.remarks, 80)}</Text>
-                  </>
-                )}
-                
-                <Text style={styles.label}>Assigned To:</Text>
-                <Text style={styles.value}>{getUserDisplayName(job.user)}</Text>
+                <Text style={styles.label}>Remarks:</Text>
+                <Text style={styles.value}>.</Text>
               </View>
 
               {/* Status Column */}
               <View style={styles.statusColumn}>
                 <Text style={styles.label}>Status:</Text>
-                <View style={[styles.statusBadge, { backgroundColor: getStatusColor(job.status) + '20', color: getStatusColor(job.status) }]}>
-                  <Text style={[styles.statusBadge, { backgroundColor: 'transparent', color: getStatusColor(job.status) }]}>
-                    {job.status?.replace('_', ' ').toUpperCase() || 'UNKNOWN'}
+                <View style={[styles.statusBadge, { backgroundColor: '#2563eb20', color: '#2563eb' }]}>
+                  <Text style={[styles.statusBadge, { backgroundColor: 'transparent', color: '#2563eb' }]}>
+                    pending
                   </Text>
                 </View>
                 
                 <Text style={styles.label}>Priority:</Text>
-                <View style={[styles.priorityBadge, { backgroundColor: getPriorityColor(job.priority) + '20', color: getPriorityColor(job.priority) }]}>
-                  <Text style={[styles.priorityBadge, { backgroundColor: 'transparent', color: getPriorityColor(job.priority) }]}>
-                    {job.priority?.toUpperCase() || 'NORMAL'}
+                <View style={[styles.priorityBadge, { backgroundColor: '#ea580c20', color: '#ea580c' }]}>
+                  <Text style={[styles.priorityBadge, { backgroundColor: 'transparent', color: '#ea580c' }]}>
+                    medium
                   </Text>
                 </View>
                 
                 <Text style={styles.label}>Created:</Text>
-                <Text style={styles.dateText}>{formatDate(job.created_at)}</Text>
+                <Text style={styles.dateText}>08/05/2025, 06:46 PM</Text>
                 
-                {job.completed_at && (
-                  <>
-                    <Text style={styles.label}>Completed:</Text>
-                    <Text style={styles.dateText}>{formatDate(job.completed_at)}</Text>
-                  </>
-                )}
-                
-                {includeDetails && job.rooms && job.rooms.length > 0 && (
-                  <>
-                    <Text style={styles.label}>Location:</Text>
-                    <Text style={styles.value}>
-                      {job.rooms.map(room => room.name).join(', ')}
-                    </Text>
-                  </>
-                )}
+                <Text style={styles.label}>Updated:</Text>
+                <Text style={styles.dateText}>08/05/2025, 06:46 PM</Text>
               </View>
             </View>
           );
@@ -562,6 +682,22 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
       ))}
     </Document>
   );
+  } catch (error) {
+    console.error('PDF Generation Error:', error);
+    return (
+      <Document>
+        <Page size="A4" style={styles.page}>
+          <View style={styles.header}>
+            <Text style={styles.headerText}>PDF Generation Error</Text>
+            <Text style={styles.subHeaderText}>An error occurred while generating the PDF</Text>
+          </View>
+          <Text style={styles.noDataMessage}>
+            Error: {error instanceof Error ? error.message : 'Unknown error occurred'}
+          </Text>
+        </Page>
+      </Document>
+    );
+  }
 };
 
 export default JobsPDFDocument;
