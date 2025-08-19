@@ -284,7 +284,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
       try {
         for (const item of filteredData) {
           if (item.before_image_url) {
-            const safeUrl = getSafeImageUrl(item.before_image_url);
+            const safeUrl = await getSafeImageUrl(item.before_image_url);
             if (safeUrl) {
               console.log('Converting before image for item:', item.id);
               newImageDataUrls[`before_${item.id}`] = await convertImageToBase64(safeUrl);
@@ -292,7 +292,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
           }
           
           if (item.after_image_url) {
-            const safeUrl = getSafeImageUrl(item.after_image_url);
+            const safeUrl = await getSafeImageUrl(item.after_image_url);
             if (safeUrl) {
               console.log('Converting after image for item:', item.id);
               newImageDataUrls[`after_${item.id}`] = await convertImageToBase64(safeUrl);
@@ -1069,9 +1069,9 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
                    {item.before_image_url && (
                      <div>
                        <p className="text-sm font-medium text-gray-700 mb-2">Before:</p>
-                       <img 
-                         src={imageDataUrls[`before_${item.id}`] || getSafeImageUrl(item.before_image_url)} 
-                         alt="Before maintenance"
+                                             <img 
+                        src={imageDataUrls[`before_${item.id}`] || item.before_image_url} 
+                        alt="Before maintenance"
                          className="w-full h-auto rounded border border-gray-300"
                          style={{ 
                            maxHeight: '250px', 
@@ -1098,9 +1098,9 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
                    {item.after_image_url && (
                      <div>
                        <p className="text-sm font-medium text-gray-700 mb-2">After:</p>
-                       <img 
-                         src={imageDataUrls[`after_${item.id}`] || getSafeImageUrl(item.after_image_url)} 
-                         alt="After maintenance"
+                                             <img 
+                        src={imageDataUrls[`after_${item.id}`] || item.after_image_url} 
+                        alt="After maintenance"
                          className="w-full h-auto rounded border border-gray-300"
                          style={{ 
                            maxHeight: '250px', 
