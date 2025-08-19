@@ -1121,11 +1121,10 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
                        />
                      </div>
                    )}
-                 </div>
-               </div>
-                 );
-               }
-             })()}
+                                 </div>
+              </div>
+            );
+          })()}
            </div>
          ))}
        </div>
