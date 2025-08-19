@@ -227,7 +227,7 @@ const JobPDFTemplate: React.FC<JobPDFTemplateProps> = ({
   if (processedJobs.length === 0) {
     return (
       <Document>
-        <Page size={config.pageSize} orientation={config.orientation} style={styles.page}>
+        <Page size={config.pageSize.toUpperCase() as any} orientation={config.orientation} style={styles.page}>
           {config.watermark && (
             <Text style={styles.watermark}>CONFIDENTIAL</Text>
           )}
