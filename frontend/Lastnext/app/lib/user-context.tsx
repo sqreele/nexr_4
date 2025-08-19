@@ -1,11 +1,12 @@
-'use client';
+ 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
 import { Property } from '@/app/lib/types';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
-const CACHE_DURATION = 5 * 60 * 1000;
+const API_URL = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' 
+  ? 'http://localhost:8000' 
+  : 'https://pcms.live');
 
 export interface UserProfile {
   id: number | string;
@@ -51,7 +52,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
   const fetchUserProfile = useCallback(async () => {
     if (!session?.user?.accessToken) return null;
-    if (Date.now() - lastFetched < CACHE_DURATION && userProfile) {
+    if (Date.now() - lastFetched < 5 * 60 * 1000 && userProfile) {
       return userProfile;
     }
 

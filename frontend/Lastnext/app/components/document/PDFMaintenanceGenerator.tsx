@@ -120,7 +120,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
       fullUrl = imageUrl;
     } else if (imageUrl && imageUrl.startsWith('/media/')) {
       // If it's a relative URL, construct the full URL
-      const baseUrl = process.env.NEXT_PUBLIC_MEDIA_URL || 'http://localhost:8000';
+      const baseUrl = process.env.NEXT_PUBLIC_MEDIA_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : 'https://pcms.live');
       fullUrl = `${baseUrl}${imageUrl}`;
       console.log('PDF Debug - Constructed full URL:', fullUrl);
     } else {

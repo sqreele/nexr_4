@@ -6,7 +6,9 @@ import React, { createContext, useContext, useState, useCallback, useEffect, Dis
 import { useSession } from 'next-auth/react';
 import { type UserProfile, type UserContextType, type Property } from '@/app/lib/types'; // Import Property if needed for profile structure
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' 
+  ? 'http://localhost:8000' 
+  : 'https://pcms.live');
 const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 
 // Create context with the correct type OR undefined

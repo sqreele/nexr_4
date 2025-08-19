@@ -31,7 +31,9 @@ import RoomAutocomplete from './RoomAutocomplete';
 import FileUpload from './FileUpload';
 import { Room, TopicFromAPI } from '@/app/lib/types'; // Ensure types path is correct
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' 
+  ? 'http://localhost:8000' 
+  : 'https://pcms.live');
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 // Configure axios instance (consider moving to api-client if not already done)

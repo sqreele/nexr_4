@@ -452,7 +452,7 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
                     // they should already have the /media/ prefix
                     if (imageUrl && !imageUrl.startsWith('http')) {
                       // Try to use the environment variable first, then fallback to localhost
-                      const baseUrl = process.env.NEXT_PUBLIC_MEDIA_URL || 'http://localhost:8000';
+                      const baseUrl = process.env.NEXT_PUBLIC_MEDIA_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : 'https://pcms.live');
                       
                       console.log('PDF Environment Variables:', {
                         NEXT_PUBLIC_MEDIA_URL: process.env.NEXT_PUBLIC_MEDIA_URL,
@@ -470,7 +470,7 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
                     // @react-pdf/renderer only supports JPG, JPEG, PNG, and GIF
                     if (job.images && job.images.length > 0 && job.images[0]?.jpeg_path) {
                       console.log('PDF Debug - JPEG path available, using JPEG version for PDF generation');
-                      const jpegUrl = (process.env.NEXT_PUBLIC_MEDIA_URL || 'http://localhost:8000') + job.images[0].jpeg_path;
+                      const jpegUrl = (process.env.NEXT_PUBLIC_MEDIA_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : 'https://pcms.live')) + job.images[0].jpeg_path;
                       imageUrl = jpegUrl;
                       console.log('PDF Debug - Switched to JPEG URL:', jpegUrl);
                     } else if (imageUrl && imageUrl.toLowerCase().endsWith('.webp')) {
