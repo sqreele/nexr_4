@@ -79,188 +79,99 @@ interface DeleteDialogProps {
 }
 
 // Include the updated JobTableRow component
-// Updated JobTableRow component
+// Updated JobTableRow component - Desktop only
 const JobTableRow: React.FC<JobTableRowProps> = React.memo(
   ({ job, onEdit, onDelete, onStatusUpdated }) => (
-    <>
-      {/* Desktop View */}
-      <TableRow className="hidden md:table-row hover:bg-gray-50 cursor-pointer" onClick={() => onEdit(job)}>
-        <TableCell className="py-3">
-          <div className="font-medium text-gray-900">#{job.job_id}</div>
-          <Badge
-            className={`${PRIORITY_STYLES[job.priority as JobPriority] || PRIORITY_STYLES.default
-              } text-xs`}
-          >
-            {job.priority.charAt(0).toUpperCase() + job.priority.slice(1)}
-          </Badge>
-        </TableCell>
-        <TableCell className="py-3 max-w-sm">
-          <p className="text-sm text-gray-700 truncate mb-1">{job.description}</p>
-          <div className="flex flex-wrap gap-1">
-            {job.topics?.map((topic) => (
-              <Badge
-                key={topic.id ?? topic.title} // Use unique key
-                variant="outline"
-                className="text-xs"
-              >
-                {topic.title}
-              </Badge>
-            ))}
-          </div>
-        </TableCell>
-        <TableCell className="py-3">
-          <div className="flex flex-col gap-1">
-            {job.rooms?.map((room) => (
-              <div key={room.room_id} className="flex items-center gap-1.5 text-sm text-gray-600">
-                <Home className="h-3.5 w-3.5 flex-shrink-0" />
-                <span className="truncate">{room.name}</span>
-              </div>
-            ))}
-          </div>
-        </TableCell>
-        <TableCell className="py-3">
-          <div className="flex flex-col gap-2" onClick={(e) => e.stopPropagation()}>
+    <TableRow className="hidden md:table-row hover:bg-gray-50 cursor-pointer" onClick={() => onEdit(job)}>
+      <TableCell className="py-3">
+        <div className="font-medium text-gray-900">#{job.job_id}</div>
+        <Badge
+          className={`${PRIORITY_STYLES[job.priority as JobPriority] || PRIORITY_STYLES.default
+            } text-xs`}
+        >
+          {job.priority.charAt(0).toUpperCase() + job.priority.slice(1)}
+        </Badge>
+      </TableCell>
+      <TableCell className="py-3 max-w-sm">
+        <p className="text-sm text-gray-700 truncate mb-1">{job.description}</p>
+        <div className="flex flex-wrap gap-1">
+          {job.topics?.map((topic) => (
             <Badge
-              className={`${STATUS_STYLES[job.status] || STATUS_STYLES.default
-                } text-xs px-2 py-1`}
-            >
-              {/* Replace underscores and capitalize */}
-              {job.status.replace("_", " ").charAt(0).toUpperCase() + job.status.replace("_", " ").slice(1)}
-            </Badge>
-            {/* Add the Update Status button with stopPropagation */}
-            <UpdateStatusButton 
-              job={job} 
-              onStatusUpdated={onStatusUpdated} 
-              size="sm" 
-              variant="outline" 
-              className="text-xs h-7" 
-              buttonText="Change Status"
-              onClick={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-              }}
-            />
-          </div>
-        </TableCell>
-        <TableCell className="py-3 text-sm text-gray-600">
-          {new Date(job.created_at).toLocaleDateString()}
-        </TableCell>
-        <TableCell className="py-3">
-          <div className="flex items-center gap-1 justify-end pr-4"> {/* Align Actions Right */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 hover:bg-gray-100"
-              onClick={(e) => {
-                e.stopPropagation(); // Prevent row click
-                onEdit(job);
-              }}
-              aria-label="Edit Job"
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-red-500 hover:bg-red-50 hover:text-red-600"
-              onClick={(e) => {
-                e.stopPropagation(); // Prevent row click
-                onDelete(job);
-              }}
-              aria-label="Delete Job"
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </div>
-        </TableCell>
-      </TableRow>
-
-      {/* Mobile View */}
-      <div className="md:hidden border rounded-lg p-4 mb-4 bg-white shadow-sm">
-        <div className="space-y-3">
-          <div className="flex justify-between items-start">
-            <div className="space-y-1">
-              <div className="text-sm font-medium text-gray-900">#{job.job_id}</div>
-              <Badge
-                className={`${PRIORITY_STYLES[job.priority as JobPriority] || PRIORITY_STYLES.default
-                  } text-xs`}
-              >
-                {job.priority.charAt(0).toUpperCase() + job.priority.slice(1)}
-              </Badge>
-            </div>
-            <Badge
-              className={`${STATUS_STYLES[job.status] || STATUS_STYLES.default
-                } text-xs px-2 py-1`}
-            >
-              {job.status.replace("_", " ").charAt(0).toUpperCase() + job.status.replace("_", " ").slice(1)}
-            </Badge>
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-gray-700">Description:</p>
-            <p className="text-sm text-gray-600 break-words">{job.description}</p>
-            <div className="flex flex-wrap gap-1 mt-1">
-              {job.topics?.map((topic) => (
-                <Badge
-                  key={topic.id ?? topic.title}
-                  variant="outline"
-                  className="text-xs"
-                >
-                  {topic.title}
-                </Badge>
-              ))}
-            </div>
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-gray-700">Location:</p>
-            <div className="flex flex-col gap-1">
-              {job.rooms?.map((room) => (
-                <div key={room.room_id} className="flex items-center gap-2 text-sm text-gray-600">
-                  <Home className="h-4 w-4 flex-shrink-0" />
-                  <span>{room.name}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-gray-700">Created:</p>
-            <p className="text-sm text-gray-600">{new Date(job.created_at).toLocaleDateString()}</p>
-          </div>
-          <div className="pt-2" onClick={(e) => e.stopPropagation()}>
-            {/* Add the Update Status button for mobile */}
-            <UpdateStatusButton 
-              job={job} 
-              onStatusUpdated={onStatusUpdated} 
-              size="sm" 
-              variant="outline" 
-              className="w-full mb-2"
-              buttonText="Update Status"
-              onClick={(e) => {
-                e.stopPropagation();
-                e.preventDefault();
-              }}
-            />
-          </div>
-          <div className="flex gap-2 pt-2 border-t border-gray-100">
-            <Button
+              key={topic.id ?? topic.title} // Use unique key
               variant="outline"
-              size="sm"
-              className="flex-1 h-9"
-              onClick={() => onEdit(job)}
+              className="text-xs"
             >
-              <Pencil className="h-4 w-4 mr-2" /> Edit
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              className="flex-1 h-9"
-              onClick={() => onDelete(job)}
-            >
-              <Trash2 className="h-4 w-4 mr-2" /> Delete
-            </Button>
-          </div>
+              {topic.title}
+            </Badge>
+          ))}
         </div>
-      </div>
-    </>
+      </TableCell>
+      <TableCell className="py-3">
+        <div className="flex flex-col gap-1">
+          {job.rooms?.map((room) => (
+            <div key={room.room_id} className="flex items-center gap-1.5 text-sm text-gray-600">
+              <Home className="h-3.5 w-3.5 flex-shrink-0" />
+              <span className="truncate">{room.name}</span>
+            </div>
+          ))}
+        </div>
+      </TableCell>
+      <TableCell className="py-3">
+        <div className="flex flex-col gap-2" onClick={(e) => e.stopPropagation()}>
+          <Badge
+            className={`${STATUS_STYLES[job.status] || STATUS_STYLES.default
+              } text-xs px-2 py-1`}
+          >
+            {/* Replace underscores and capitalize */}
+            {job.status.replace("_", " ").charAt(0).toUpperCase() + job.status.replace("_", " ").slice(1)}
+          </Badge>
+          {/* Add the Update Status button with stopPropagation */}
+          <UpdateStatusButton 
+            job={job} 
+            onStatusUpdated={onStatusUpdated} 
+            size="sm" 
+            variant="outline" 
+            className="text-xs h-7" 
+            buttonText="Change Status"
+            onClick={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+            }}
+          />
+        </div>
+      </TableCell>
+      <TableCell className="py-3 text-sm text-gray-600">
+        {new Date(job.created_at).toLocaleDateString()}
+      </TableCell>
+      <TableCell className="py-3">
+        <div className="flex items-center gap-1 justify-end pr-4"> {/* Align Actions Right */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 hover:bg-gray-100"
+            onClick={(e) => {
+              e.stopPropagation(); // Prevent row click
+              onEdit(job);
+            }}
+            aria-label="Edit Job"
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-red-500 hover:bg-red-50 hover:text-red-600"
+            onClick={(e) => {
+              e.stopPropagation(); // Prevent row click
+              onDelete(job);
+            }}
+            aria-label="Delete Job"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      </TableCell>
+    </TableRow>
   ),
   (prevProps, nextProps) =>
     prevProps.job.job_id === nextProps.job.job_id &&
@@ -268,7 +179,104 @@ const JobTableRow: React.FC<JobTableRowProps> = React.memo(
     prevProps.job.priority === nextProps.job.priority &&
     prevProps.job.description === nextProps.job.description
 );
+
+// Separate component for mobile view
+const JobMobileCard: React.FC<JobTableRowProps> = React.memo(
+  ({ job, onEdit, onDelete, onStatusUpdated }) => (
+    <div className="md:hidden border rounded-lg p-4 mb-4 bg-white shadow-sm">
+      <div className="space-y-3">
+        <div className="flex justify-between items-start">
+          <div className="space-y-1">
+            <div className="text-sm font-medium text-gray-900">#{job.job_id}</div>
+            <Badge
+              className={`${PRIORITY_STYLES[job.priority as JobPriority] || PRIORITY_STYLES.default
+                } text-xs`}
+            >
+              {job.priority.charAt(0).toUpperCase() + job.priority.slice(1)}
+            </Badge>
+          </div>
+          <Badge
+            className={`${STATUS_STYLES[job.status] || STATUS_STYLES.default
+              } text-xs px-2 py-1`}
+          >
+            {job.status.replace("_", " ").charAt(0).toUpperCase() + job.status.replace("_", " ").slice(1)}
+          </Badge>
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-gray-700">Description:</p>
+          <p className="text-sm text-gray-600 break-words">{job.description}</p>
+          <div className="flex flex-wrap gap-1 mt-1">
+            {job.topics?.map((topic) => (
+              <Badge
+                key={topic.id ?? topic.title}
+                variant="outline"
+                className="text-xs"
+              >
+                {topic.title}
+              </Badge>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-gray-700">Location:</p>
+          <div className="flex flex-col gap-1">
+            {job.rooms?.map((room) => (
+              <div key={room.room_id} className="flex items-center gap-2 text-sm text-gray-600">
+                <Home className="h-4 w-4 flex-shrink-0" />
+                <span>{room.name}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-gray-700">Created:</p>
+          <div className="text-sm text-gray-600">{new Date(job.created_at).toLocaleDateString()}</div>
+        </div>
+        <div className="pt-2" onClick={(e) => e.stopPropagation()}>
+          {/* Add the Update Status button for mobile */}
+          <UpdateStatusButton 
+            job={job} 
+            onStatusUpdated={onStatusUpdated} 
+            size="sm" 
+            variant="outline" 
+            className="w-full mb-2"
+            buttonText="Update Status"
+            onClick={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+            }}
+          />
+        </div>
+        <div className="flex gap-2 pt-2 border-t border-gray-100">
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1 h-9"
+            onClick={() => onEdit(job)}
+          >
+            <Pencil className="h-4 w-4 mr-2" /> Edit
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            className="flex-1 h-9"
+            onClick={() => onDelete(job)}
+          >
+            <Trash2 className="h-4 w-4 mr-2" /> Delete
+          </Button>
+        </div>
+      </div>
+    </div>
+  ),
+  (prevProps, nextProps) =>
+    prevProps.job.job_id === nextProps.job.job_id &&
+    prevProps.job.status === nextProps.job.status &&
+    prevProps.job.priority === nextProps.job.priority &&
+    prevProps.job.description === nextProps.job.description
+);
+
 JobTableRow.displayName = 'JobTableRow';
+JobMobileCard.displayName = 'JobMobileCard';
 
 // EditDialog component (Keep as is)
 const EditDialog: React.FC<EditDialogProps> = ({ isOpen, onClose, job, onSubmit, isSubmitting }) => (
@@ -655,7 +663,7 @@ const MyJobs: React.FC<{ activePropertyId?: string }> = ({ activePropertyId }) =
             {/* Cards for Mobile */}
             <div className="md:hidden space-y-4">
               {currentJobs.map((job) => (
-                <JobTableRow 
+                <JobMobileCard 
                   key={job.job_id} 
                   job={job} 
                   onEdit={handleEdit} 

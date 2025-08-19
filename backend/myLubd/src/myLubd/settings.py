@@ -180,6 +180,20 @@ CORS_ALLOW_HEADERS = [
     'x-requested-with',
 ]
 
+# CSRF Configuration
+if DEBUG:
+    # In development, disable CSRF for easier testing
+    CSRF_COOKIE_SECURE = False
+    CSRF_COOKIE_HTTPONLY = False
+    CSRF_USE_SESSIONS = False
+    # Optionally disable CSRF middleware entirely in development
+    # MIDDLEWARE = [m for m in MIDDLEWARE if m != 'django.middleware.csrf.CsrfViewMiddleware']
+else:
+    # Production CSRF settings
+    CSRF_COOKIE_SECURE = True
+    CSRF_COOKIE_HTTPONLY = True
+    CSRF_USE_SESSIONS = True
+
 # Static and Media Files
 STATIC_URL = '/static/'
 STATIC_ROOT = '/app/static'

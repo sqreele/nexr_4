@@ -54,6 +54,26 @@ export default function PreventiveMaintenanceListPage() {
     testMachineFiltering
   } = usePreventiveMaintenance();
 
+  // Debug logging
+  console.log('🔍 PreventiveMaintenanceListPage Debug:', {
+    maintenanceItemsCount: maintenanceItems?.length || 0,
+    machinesCount: machines?.length || 0,
+    totalCount,
+    isLoading,
+    error,
+    filterParams,
+    currentFilters
+  });
+
+  // Manual data fetching if no data is present
+  useEffect(() => {
+    console.log('🔍 Component mounted, checking data...');
+    if (maintenanceItems.length === 0 && !isLoading && !error) {
+      console.log('🔍 No data found, manually fetching...');
+      fetchMaintenanceItems();
+    }
+  }, [maintenanceItems.length, isLoading, error, fetchMaintenanceItems]);
+
   // UI state
   const [showFilters, setShowFilters] = useState(false);
   const [selectedItems, setSelectedItems] = useState<string[]>([]);

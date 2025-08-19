@@ -2,7 +2,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.utils.crypto import get_random_string
-from django.core.validators import FileExtensionValidator
+from django.core.validators import FileExtensionValidator, MinValueValidator, MaxValueValidator
 from django.core.exceptions import ValidationError
 from PIL import Image
 from io import BytesIO
@@ -98,6 +98,89 @@ class PreventiveMaintenance(models.Model):
     
     notes = models.TextField(blank=True, null=True)
     procedure = models.TextField(blank=True, null=True, help_text="Maintenance procedure details")
+    
+    # Enhanced procedure management
+    procedure_template = models.ForeignKey(
+        'MaintenanceProcedure',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='maintenance_tasks',
+        help_text="Template procedure for this maintenance task"
+    )
+    
+    # Priority and status fields
+    priority = models.CharField(
+        max_length=20,
+        choices=[
+            ('low', 'Low'),
+            ('medium', 'Medium'),
+            ('high', 'High'),
+            ('critical', 'Critical'),
+        ],
+        default='medium',
+        help_text="Priority level of the maintenance task"
+    )
+    
+    estimated_duration = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Estimated duration in minutes"
+    )
+    
+    actual_duration = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="Actual time taken in minutes"
+    )
+    
+    # Status tracking
+    status = models.CharField(
+        max_length=20,
+        choices=[
+            ('pending', 'Pending'),
+            ('in_progress', 'In Progress'),
+            ('completed', 'Completed'),
+            ('cancelled', 'Cancelled'),
+            ('overdue', 'Overdue'),
+        ],
+        default='pending',
+        help_text="Current status of the maintenance task"
+    )
+    
+    # Completion details
+    completed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='completed_maintenance_tasks'
+    )
+    
+    completion_notes = models.TextField(
+        blank=True,
+        null=True,
+        help_text="Notes about the completion of the task"
+    )
+    
+    # Quality and verification
+    quality_score = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        help_text="Quality score from 1-10"
+    )
+    
+    verified_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='verified_maintenance_tasks'
+    )
+    
+    verification_date = models.DateTimeField(null=True, blank=True)
+    
     created_by = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -828,3 +911,245 @@ class Machine(models.Model):
         if upcoming_maintenances.exists():
             return upcoming_maintenances.first().next_due_date
         return None
+
+
+class MaintenanceProcedure(models.Model):
+    """Model for storing detailed maintenance procedures"""
+    name = models.CharField(max_length=200)
+    description = models.TextField()
+    steps = models.JSONField(
+        default=list, 
+        help_text="List of maintenance steps in JSON format"
+    )
+    estimated_duration = models.PositiveIntegerField(help_text="Estimated duration in minutes")
+    required_tools = models.TextField(blank=True, null=True)
+    safety_notes = models.TextField(blank=True, null=True)
+    difficulty_level = models.CharField(
+        max_length=20,
+        choices=[
+            ('beginner', 'Beginner'),
+            ('intermediate', 'Intermediate'),
+            ('advanced', 'Advanced'),
+            ('expert', 'Expert'),
+        ],
+        default='intermediate',
+        help_text="Skill level required for this procedure"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        ordering = ['name']
+        verbose_name = 'Maintenance Procedure'
+        verbose_name_plural = 'Maintenance Procedures'
+    
+    def __str__(self):
+        return self.name
+    
+    def get_steps_count(self):
+        """Get the total number of steps"""
+        return len(self.steps) if self.steps else 0
+    
+    def get_step(self, step_number):
+        """Get a specific step by number (1-based indexing)"""
+        if not self.steps or step_number < 1 or step_number > len(self.steps):
+            return None
+        return self.steps[step_number - 1]
+    
+    def add_step(self, step_data):
+        """Add a new step to the procedure"""
+        if not self.steps:
+            self.steps = []
+        
+        # Validate step data
+        required_fields = ['title', 'description', 'estimated_time']
+        for field in required_fields:
+            if field not in step_data:
+                raise ValueError(f"Step must include '{field}' field")
+        
+        # Add step number
+        step_data['step_number'] = len(self.steps) + 1
+        step_data['created_at'] = timezone.now().isoformat()
+        
+        self.steps.append(step_data)
+        self.save()
+        return step_data
+    
+    def update_step(self, step_number, step_data):
+        """Update a specific step"""
+        if not self.steps or step_number < 1 or step_number > len(self.steps):
+            raise ValueError(f"Invalid step number: {step_number}")
+        
+        # Preserve step number and created_at
+        step_data['step_number'] = step_number
+        if 'created_at' not in self.steps[step_number - 1]:
+            step_data['created_at'] = timezone.now().isoformat()
+        else:
+            step_data['created_at'] = self.steps[step_number - 1]['created_at']
+        
+        step_data['updated_at'] = timezone.now().isoformat()
+        self.steps[step_number - 1] = step_data
+        self.save()
+        return step_data
+    
+    def delete_step(self, step_number):
+        """Delete a specific step and reorder remaining steps"""
+        if not self.steps or step_number < 1 or step_number > len(self.steps):
+            raise ValueError(f"Invalid step number: {step_number}")
+        
+        # Remove the step
+        del self.steps[step_number - 1]
+        
+        # Reorder remaining steps
+        for i, step in enumerate(self.steps):
+            step['step_number'] = i + 1
+            step['updated_at'] = timezone.now().isoformat()
+        
+        self.save()
+        return True
+    
+    def reorder_steps(self, new_order):
+        """Reorder steps based on new order list (step numbers)"""
+        if not self.steps:
+            return False
+        
+        if len(new_order) != len(self.steps):
+            raise ValueError("New order must include all steps")
+        
+        # Create new steps list with reordered steps
+        new_steps = []
+        for new_step_num in new_order:
+            step = next((s for s in self.steps if s.get('step_number') == new_step_num), None)
+            if step:
+                step['step_number'] = len(new_steps) + 1
+                step['updated_at'] = timezone.now().isoformat()
+                new_steps.append(step)
+        
+        self.steps = new_steps
+        self.save()
+        return True
+    
+    def validate_steps(self):
+        """Validate that all steps have required fields"""
+        if not self.steps:
+            return True, "No steps defined"
+        
+        errors = []
+        for i, step in enumerate(self.steps):
+            step_num = i + 1
+            required_fields = ['title', 'description', 'estimated_time']
+            
+            for field in required_fields:
+                if field not in step or not step[field]:
+                    errors.append(f"Step {step_num}: Missing or empty '{field}' field")
+            
+            # Validate estimated_time is positive
+            if 'estimated_time' in step and step['estimated_time'] <= 0:
+                errors.append(f"Step {step_num}: Estimated time must be positive")
+        
+        return len(errors) == 0, errors
+    
+    def get_total_estimated_time(self):
+        """Calculate total estimated time for all steps"""
+        if not self.steps:
+            return 0
+        
+        total_time = 0
+        for step in self.steps:
+            if 'estimated_time' in step and isinstance(step['estimated_time'], (int, float)):
+                total_time += step['estimated_time']
+        
+        return total_time
+    
+    def duplicate_procedure(self, new_name):
+        """Create a duplicate of this procedure with a new name"""
+        duplicate = MaintenanceProcedure.objects.create(
+            name=new_name,
+            description=self.description,
+            steps=self.steps.copy() if self.steps else [],
+            estimated_duration=self.estimated_duration,
+            required_tools=self.required_tools,
+            safety_notes=self.safety_notes,
+            difficulty_level=self.difficulty_level
+        )
+        return duplicate
+
+
+class MaintenanceChecklist(models.Model):
+    """Model for maintenance checklists"""
+    maintenance = models.ForeignKey(
+        PreventiveMaintenance, 
+        on_delete=models.CASCADE, 
+        related_name='checklists'
+    )
+    item = models.CharField(max_length=200)
+    description = models.TextField(blank=True, null=True)
+    is_completed = models.BooleanField(default=False)
+    completed_by = models.ForeignKey(
+        User, 
+        on_delete=models.SET_NULL, 
+        null=True, 
+        blank=True,
+        related_name='completed_checklist_items'
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+    order = models.PositiveIntegerField(default=0)
+    
+    class Meta:
+        ordering = ['order']
+        verbose_name = 'Maintenance Checklist Item'
+        verbose_name_plural = 'Maintenance Checklist Items'
+    
+    def __str__(self):
+        return f"{self.maintenance.pm_id} - {self.item}"
+
+
+class MaintenanceHistory(models.Model):
+    """Model for tracking maintenance history"""
+    maintenance = models.ForeignKey(
+        PreventiveMaintenance,
+        on_delete=models.CASCADE,
+        related_name='history'
+    )
+    action = models.CharField(max_length=100)  # e.g., 'started', 'completed', 'rescheduled'
+    notes = models.TextField(blank=True, null=True)
+    performed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+    timestamp = models.DateTimeField(auto_now_add=True)
+    
+    class Meta:
+        ordering = ['-timestamp']
+        verbose_name = 'Maintenance History'
+        verbose_name_plural = 'Maintenance History'
+    
+    def __str__(self):
+        return f"{self.maintenance.pm_id} - {self.action} at {self.timestamp}"
+
+
+class MaintenanceSchedule(models.Model):
+    """Model for managing maintenance schedules"""
+    maintenance = models.OneToOneField(
+        PreventiveMaintenance,
+        on_delete=models.CASCADE,
+        related_name='schedule'
+    )
+    is_recurring = models.BooleanField(default=True)
+    next_occurrence = models.DateTimeField()
+    recurrence_pattern = models.JSONField(
+        default=dict,
+        help_text="Pattern for recurring maintenance (e.g., {'type': 'monthly', 'day': 15})"
+    )
+    last_occurrence = models.DateTimeField(null=True, blank=True)
+    total_occurrences = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    
+    class Meta:
+        verbose_name = 'Maintenance Schedule'
+        verbose_name_plural = 'Maintenance Schedules'
+    
+    def __str__(self):
+        return f"Schedule for {self.maintenance.pm_id}"

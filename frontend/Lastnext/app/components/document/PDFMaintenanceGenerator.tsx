@@ -59,6 +59,10 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
   const { maintenanceItems, fetchMaintenanceItems, topics } = usePreventiveMaintenance();
   const maintenanceData = maintenanceItems || [];
   
+  // Store fetchMaintenanceItems in a ref to avoid infinite loops
+  const fetchMaintenanceItemsRef = useRef(fetchMaintenanceItems);
+  fetchMaintenanceItemsRef.current = fetchMaintenanceItems;
+  
   // Debug: Log maintenance data to see image URLs
   useEffect(() => {
     if (maintenanceData.length > 0) {
@@ -322,7 +326,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
   useEffect(() => {
     const loadData = async () => {
       if (initialFilters) {
-        await fetchMaintenanceItems({
+        await fetchMaintenanceItemsRef.current({
           status: initialFilters.status,
           frequency: initialFilters.frequency,
           search: initialFilters.search,
@@ -337,7 +341,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
     };
     
     loadData();
-  }, [initialFilters, fetchMaintenanceItems]);
+  }, [initialFilters]);
 
   // Format date for display
   const formatDate = (dateString: string | null | undefined) => {

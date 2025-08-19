@@ -29,7 +29,7 @@ export const authOptions: NextAuthOptions = {
           console.log("🔐 Starting authentication for:", credentials.username);
 
           /** 🔹 Step 1: Get authentication tokens from API */
-          const tokenResponse = await fetch(`${API_CONFIG.baseUrl}/api/v1/token/`, {
+          const tokenResponse = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.token}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(credentials),
@@ -81,7 +81,7 @@ export const authOptions: NextAuthOptions = {
 
           /** 🔹 Step 4: Fetch user profile from API */
           let profileData: Partial<UserProfile> = {};
-          const profileResponse = await fetch(`${API_CONFIG.baseUrl}/api/v1/user-profiles/${userId}/`, {
+          const profileResponse = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.userProfile}me/`, {
             headers: { Authorization: `Bearer ${tokenData.access}`, "Content-Type": "application/json" },
           });
 

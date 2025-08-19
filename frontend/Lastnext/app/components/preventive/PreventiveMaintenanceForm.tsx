@@ -22,6 +22,8 @@ import { preventiveMaintenanceService,
   type CreatePreventiveMaintenanceData,
   type UpdatePreventiveMaintenanceData,
 } from '@/app/lib/PreventiveMaintenanceService';
+import TopicService from '@/app/lib/TopicService';
+import MachineService from '@/app/lib/MachineService';
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 interface PreventiveMaintenanceFormProps {
@@ -248,8 +250,13 @@ const PreventiveMaintenanceForm: React.FC<PreventiveMaintenanceFormProps> = ({
   const fetchAvailableTopics = useCallback(async () => {
     setLoadingTopics(true);
     try {
-      const response = await apiClient.get<Topic[]>('/topics/');
-      setAvailableTopics(response.data);
+      const topicService = new TopicService();
+      const response = await topicService.getTopics();
+      if (response.success && response.data) {
+        setAvailableTopics(response.data);
+      } else {
+        throw new Error(response.message || 'Failed to fetch topics');
+      }
     } catch (err: any) {
       console.error('Error fetching available topics:', err);
       setError('Failed to load topics. Please try again.');
@@ -266,9 +273,13 @@ const PreventiveMaintenanceForm: React.FC<PreventiveMaintenanceFormProps> = ({
     }
     setLoadingMachines(true);
     try {
-      const params = { property_id: propertyId };
-      const response = await apiClient.get<MachineDetails[]>('/machines/', { params });
-      setAvailableMachines(response.data);
+      const machineService = new MachineService();
+      const response = await machineService.getMachines(propertyId);
+      if (response.success && response.data) {
+        setAvailableMachines(response.data);
+      } else {
+        throw new Error(response.message || 'Failed to fetch machines');
+      }
     } catch (err: any) {
       console.error('Error fetching available machines:', err);
       setError('Failed to load machines for the selected property. Please try again.');

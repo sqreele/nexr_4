@@ -32,61 +32,61 @@ interface JobsPDFDocumentProps {
 
 const styles = StyleSheet.create({
   page: {
-    padding: 20,
+    padding: 15,
     backgroundColor: '#ffffff',
     fontFamily: 'Sarabun',
   },
   header: {
-    marginBottom: 20,
+    marginBottom: 15,
     borderBottomWidth: 2,
     borderColor: '#1e40af',
-    paddingBottom: 15,
+    paddingBottom: 10,
   },
   headerText: {
-    fontSize: 24,
+    fontSize: 18,
     fontWeight: 'bold',
-    marginBottom: 8,
+    marginBottom: 6,
     color: '#1e40af',
     textAlign: 'center',
   },
   subHeaderText: {
-    fontSize: 14,
-    marginBottom: 5,
+    fontSize: 10,
+    marginBottom: 3,
     color: '#374151',
     textAlign: 'center',
   },
   metadata: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 15,
-    padding: 10,
+    marginBottom: 10,
+    padding: 6,
     backgroundColor: '#f9fafb',
-    borderRadius: 5,
+    borderRadius: 3,
   },
   metadataItem: {
-    fontSize: 10,
+    fontSize: 7,
     color: '#6b7280',
   },
   statistics: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    marginBottom: 20,
-    padding: 15,
+    marginBottom: 12,
+    padding: 8,
     backgroundColor: '#f0f9ff',
-    borderRadius: 8,
+    borderRadius: 4,
   },
   statItem: {
     alignItems: 'center',
     flex: 1,
   },
   statNumber: {
-    fontSize: 18,
+    fontSize: 14,
     fontWeight: 'bold',
     color: '#1e40af',
-    marginBottom: 5,
+    marginBottom: 3,
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: 7,
     color: '#6b7280',
     textAlign: 'center',
   },
@@ -94,12 +94,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderBottomWidth: 1,
     borderColor: '#e5e7eb',
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    paddingLeft: '30%',
-    minHeight: 100,
-    maxHeight: 150,
-    marginBottom: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    paddingLeft: '0%',
+    minHeight: 80,
+    maxHeight: 120,
+    marginBottom: 6,
     break: false,
     backgroundColor: '#ffffff',
   },
@@ -107,66 +107,70 @@ const styles = StyleSheet.create({
     backgroundColor: '#f9fafb',
   },
   imageColumn: {
-    width: '15%',
-    marginRight: 12,
-    marginLeft: '0%',
+    width: '18%',
+    marginRight: 100,
+    marginLeft: 0,
+    order: 1,
   },
   infoColumn: {
-    width: '50%',
-    paddingRight: 20,
+    width: '52%',
+    paddingRight: 12,
+    order: 2,
   },
   statusColumn: {
-    width: '35%',
+    width: '30%',
+    order: 3,
   },
   jobImage: {
-    width: 160,
-    height: 100,
+    width: 120,
+    height: 75,
     objectFit: 'cover',
-    borderRadius: 4,
+    borderRadius: 3,
   },
   label: {
-    fontSize: 9,
+    fontSize: 7,
     color: '#6b7280',
-    marginBottom: 2,
+    marginBottom: 1,
     fontWeight: 'bold',
   },
   value: {
-    fontSize: 9,
-    marginBottom: 4,
-    lineHeight: 1.3,
+    fontSize: 7,
+    marginBottom: 2,
+    lineHeight: 1.1,
     color: '#111827',
   },
   smallText: {
-    fontSize: 8,
+    fontSize: 6,
+    lineHeight: 1.0,
   },
   statusBadge: {
-    fontSize: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 3,
-    marginBottom: 4,
+    fontSize: 6,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 2,
+    marginBottom: 2,
     textAlign: 'center',
     fontWeight: 'bold',
   },
   priorityBadge: {
-    fontSize: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 3,
-    marginBottom: 4,
+    fontSize: 6,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 2,
+    marginBottom: 2,
     textAlign: 'center',
     fontWeight: 'bold',
   },
   dateText: {
-    fontSize: 8,
-    marginBottom: 3,
-    lineHeight: 1.2,
+    fontSize: 6,
+    marginBottom: 2,
+    lineHeight: 1.0,
     color: '#6b7280',
   },
   truncatedText: {
-    fontSize: 9,
-    marginBottom: 4,
-    lineHeight: 1.3,
+    fontSize: 7,
+    marginBottom: 2,
+    lineHeight: 1.1,
     maxLines: 3,
   },
   sectionHeader: {
@@ -180,28 +184,28 @@ const styles = StyleSheet.create({
   },
   footer: {
     position: 'absolute',
-    bottom: 20,
-    left: 20,
-    right: 20,
+    bottom: 15,
+    left: 15,
+    right: 15,
     textAlign: 'center',
-    fontSize: 8,
+    fontSize: 6,
     color: '#9ca3af',
     borderTopWidth: 1,
     borderTopColor: '#e5e7eb',
-    paddingTop: 10,
+    paddingTop: 6,
   },
   pageNumber: {
     position: 'absolute',
-    bottom: 20,
-    right: 20,
-    fontSize: 8,
+    bottom: 15,
+    right: 15,
+    fontSize: 6,
     color: '#9ca3af',
   },
   noDataMessage: {
     textAlign: 'center',
-    fontSize: 14,
+    fontSize: 10,
     color: '#9ca3af',
-    marginTop: 50,
+    marginTop: 40,
     fontStyle: 'italic',
   },
 });
@@ -229,6 +233,7 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
     includeStatistics,
     reportTitle
   });
+  // Enhanced property filtering that considers user's profile property selection
   const filteredJobs = jobs.filter((job) => {
     if (!selectedProperty) return true;
 
@@ -243,6 +248,29 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
         }
         if (typeof prop === 'object' && prop !== null) {
           return String(prop.property_id || prop.id) === String(selectedProperty);
+        }
+        return false;
+      });
+    }
+    
+    // Check profile_image.properties (if available)
+    if (job.profile_image?.properties && Array.isArray(job.profile_image.properties)) {
+      return job.profile_image.properties.some(prop => {
+        if (typeof prop === 'string' || typeof prop === 'number') {
+          return String(prop) === String(selectedProperty);
+        }
+        if (typeof prop === 'object' && prop !== null) {
+          return String(prop.property_id || prop.id) === String(selectedProperty);
+        }
+        return false;
+      });
+    }
+    
+    // Check rooms.properties (if available)
+    if (job.rooms && Array.isArray(job.rooms)) {
+      return job.rooms.some(room => {
+        if (room.properties && Array.isArray(room.properties)) {
+          return room.properties.some(prop => String(prop) === String(selectedProperty));
         }
         return false;
       });
@@ -292,18 +320,59 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
     return 'User';
   };
 
+  // Helper function to get property information for display
+  const getPropertyDisplayInfo = (): { name: string; id: string | null } => {
+    if (!selectedProperty) {
+      return { name: 'All Properties', id: null };
+    }
+    
+    if (propertyName) {
+      return { name: propertyName, id: selectedProperty };
+    }
+    
+    // Try to find property name from jobs if available
+    const jobWithProperty = jobs.find(job => {
+      if (job.property_id === selectedProperty) return true;
+      if (job.properties?.some(prop => String(prop) === String(selectedProperty))) return true;
+      if (job.profile_image?.properties?.some(prop => String(prop) === String(selectedProperty))) return true;
+      if (job.rooms?.some(room => room.properties?.some(prop => String(prop) === String(selectedProperty)))) return true;
+      return false;
+    });
+    
+    if (jobWithProperty) {
+      return { name: `Property ${selectedProperty}`, id: selectedProperty };
+    }
+    
+    return { name: `Property ${selectedProperty}`, id: selectedProperty };
+  };
+
   const truncateText = (text: string, maxLength: number = 120): string => {
     if (!text) return '';
     return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
   };
 
-  // Calculate statistics
+  // Calculate comprehensive statistics
   const totalJobs = filteredJobs.length;
   const completedJobs = filteredJobs.filter(job => job.status === 'completed').length;
   const inProgressJobs = filteredJobs.filter(job => job.status === 'in_progress').length;
   const pendingJobs = filteredJobs.filter(job => job.status === 'pending').length;
   const cancelledJobs = filteredJobs.filter(job => job.status === 'cancelled').length;
+  const waitingSparepartJobs = filteredJobs.filter(job => job.status === 'waiting_sparepart').length;
   const highPriorityJobs = filteredJobs.filter(job => job.priority === 'high').length;
+  const mediumPriorityJobs = filteredJobs.filter(job => job.priority === 'medium').length;
+  const lowPriorityJobs = filteredJobs.filter(job => job.priority === 'low').length;
+  
+  // Calculate completion rate
+  const completionRate = totalJobs > 0 ? Math.round((completedJobs / totalJobs) * 100) : 0;
+  
+  // Calculate average response time (if completed jobs exist)
+  const completedJobDates = filteredJobs
+    .filter(job => job.status === 'completed' && job.completed_at)
+    .map(job => new Date(job.completed_at!).getTime() - new Date(job.created_at).getTime());
+  
+  const averageResponseTime = completedJobDates.length > 0 
+    ? Math.round(completedJobDates.reduce((sum, time) => sum + time, 0) / completedJobDates.length / (1000 * 60 * 60 * 24)) // Convert to days
+    : 0;
 
   // Group jobs by status for better organization
   const jobsByStatus = {
@@ -328,7 +397,8 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
           <View style={styles.header}>
             <Text style={styles.headerText}>{reportTitle}</Text>
             <Text style={styles.subHeaderText}>
-              {propertyName ? `Property: ${propertyName}` : 'All Properties'}
+              {getPropertyDisplayInfo().name}
+              {getPropertyDisplayInfo().id && ` (ID: ${getPropertyDisplayInfo().id})`}
             </Text>
           </View>
           <Text style={styles.noDataMessage}>No jobs found for the selected criteria.</Text>
@@ -348,7 +418,8 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
           <View style={styles.header}>
             <Text style={styles.headerText}>{reportTitle}</Text>
             <Text style={styles.subHeaderText}>
-              {propertyName ? `Property: ${propertyName}` : 'All Properties'}
+              {getPropertyDisplayInfo().name}
+              {getPropertyDisplayInfo().id && ` (ID: ${getPropertyDisplayInfo().id})`}
             </Text>
             <Text style={styles.subHeaderText}>
               Filter: {FILTER_TITLES[filter] || filter} | Generated: {new Date().toLocaleDateString()}
@@ -366,6 +437,10 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
               
               <View style={styles.statistics}>
                 <View style={styles.statItem}>
+                  <Text style={styles.statNumber}>{totalJobs}</Text>
+                  <Text style={styles.statLabel}>Total Jobs</Text>
+                </View>
+                <View style={styles.statItem}>
                   <Text style={styles.statNumber}>{completedJobs}</Text>
                   <Text style={styles.statLabel}>Completed</Text>
                 </View>
@@ -377,9 +452,24 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
                   <Text style={styles.statNumber}>{pendingJobs}</Text>
                   <Text style={styles.statLabel}>Pending</Text>
                 </View>
+              </View>
+              
+              <View style={styles.statistics}>
+                <View style={styles.statItem}>
+                  <Text style={styles.statNumber}>{completionRate}%</Text>
+                  <Text style={styles.statLabel}>Completion Rate</Text>
+                </View>
                 <View style={styles.statItem}>
                   <Text style={styles.statNumber}>{highPriorityJobs}</Text>
                   <Text style={styles.statLabel}>High Priority</Text>
+                </View>
+                <View style={styles.statItem}>
+                  <Text style={styles.statNumber}>{waitingSparepartJobs}</Text>
+                  <Text style={styles.statLabel}>Waiting Parts</Text>
+                </View>
+                <View style={styles.statItem}>
+                  <Text style={styles.statNumber}>{averageResponseTime}d</Text>
+                  <Text style={styles.statLabel}>Avg Response</Text>
                 </View>
               </View>
             </>
@@ -610,45 +700,54 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
               {/* Information Column */}
               <View style={styles.infoColumn}>
                 <Text style={styles.label}>Location:</Text>
-                <Text style={styles.value}>1315</Text>
-                
-                <Text style={styles.label}>Room:</Text>
-                <Text style={styles.value}>Tribe Hideout</Text>
+                <Text style={styles.value}>
+                  {job.rooms && job.rooms.length > 0 
+                    ? job.rooms.map(room => room.name).join(', ')
+                    : 'N/A'
+                  }
+                </Text>
                 
                 <Text style={styles.label}>Topics:</Text>
-                <Text style={styles.value}>Paint and furniture</Text>
+                <Text style={styles.value}>
+                  {job.topics && job.topics.length > 0 
+                    ? job.topics.map(topic => topic.title).join(', ')
+                    : 'N/A'
+                  }
+                </Text>
                 
                 <Text style={styles.label}>Staff:</Text>
-                <Text style={styles.value}>admin_Siam</Text>
+                <Text style={styles.value}>{getUserDisplayName(job.user)}</Text>
                 
                 <Text style={styles.label}>Description:</Text>
-                <Text style={styles.value}>the color are not smooth.</Text>
+                <Text style={styles.value}>{truncateText(job.description, 120)}</Text>
                 
                 <Text style={styles.label}>Remarks:</Text>
-                <Text style={styles.value}>.</Text>
+                <Text style={styles.value}>
+                  {job.remarks ? truncateText(job.remarks, 80) : 'N/A'}
+                </Text>
               </View>
 
               {/* Status Column */}
               <View style={styles.statusColumn}>
                 <Text style={styles.label}>Status:</Text>
-                <View style={[styles.statusBadge, { backgroundColor: '#2563eb20', color: '#2563eb' }]}>
-                  <Text style={[styles.statusBadge, { backgroundColor: 'transparent', color: '#2563eb' }]}>
-                    pending
+                <View style={[styles.statusBadge, { backgroundColor: getStatusColor(job.status) + '20', color: getStatusColor(job.status) }]}>
+                  <Text style={[styles.statusBadge, { backgroundColor: 'transparent', color: getStatusColor(job.status) }]}>
+                    {job.status.replace('_', ' ')}
                   </Text>
                 </View>
                 
                 <Text style={styles.label}>Priority:</Text>
-                <View style={[styles.priorityBadge, { backgroundColor: '#ea580c20', color: '#ea580c' }]}>
-                  <Text style={[styles.priorityBadge, { backgroundColor: 'transparent', color: '#ea580c' }]}>
-                    medium
+                <View style={[styles.priorityBadge, { backgroundColor: getPriorityColor(job.priority) + '20', color: getPriorityColor(job.priority) }]}>
+                  <Text style={[styles.priorityBadge, { backgroundColor: 'transparent', color: getPriorityColor(job.priority) }]}>
+                    {job.priority}
                   </Text>
                 </View>
                 
                 <Text style={styles.label}>Created:</Text>
-                <Text style={styles.dateText}>08/05/2025, 06:46 PM</Text>
+                <Text style={styles.dateText}>{formatDate(job.created_at)}</Text>
                 
                 <Text style={styles.label}>Updated:</Text>
-                <Text style={styles.dateText}>08/05/2025, 06:46 PM</Text>
+                <Text style={styles.dateText}>{formatDate(job.updated_at)}</Text>
               </View>
             </View>
           );

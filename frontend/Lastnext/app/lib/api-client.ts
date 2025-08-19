@@ -5,6 +5,7 @@ import axios, { AxiosError, AxiosInstance, AxiosRequestConfig, AxiosResponse, In
 import { getSession, signOut } from "next-auth/react";
 import { jwtDecode } from "jwt-decode";
 import { useState,useCallback} from 'react'
+import { getCsrfHeaders } from './csrf';
 
 // Define token structure
 interface JwtToken {
@@ -36,7 +37,16 @@ export class ApiError extends Error {
 
 // Create API client instance with increased timeout and debugging
 const apiClient: AxiosInstance = axios.create({
-  baseURL: "/api", // Use Next.js API routes (/api/*)
+  baseURL: (() => {
+    // Use Django backend directly
+    if (typeof window === 'undefined') {
+      // Server-side: use internal docker networking
+      return process.env.NEXT_PRIVATE_API_URL || "http://backend:8000";
+    }
+    // Client-side: use public URL
+    return process.env.NEXT_PUBLIC_API_URL || 
+      (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "https://pcms.live");
+  })(),
   timeout: 30000, // Increased to 30 seconds
   headers: {
     "Content-Type": "application/json",
@@ -198,6 +208,16 @@ apiClient.interceptors.request.use(
       console.error("[RequestInterceptor] Error decoding token or in interceptor logic:", e);
       if (accessToken) {
          config.headers.Authorization = `Bearer ${accessToken}`;
+      }
+    }
+
+    // Add CSRF token for non-GET requests
+    if (config.method && !['GET', 'HEAD', 'OPTIONS'].includes(config.method.toUpperCase())) {
+      try {
+        const csrfHeaders = await getCsrfHeaders();
+        Object.assign(config.headers, csrfHeaders);
+      } catch (csrfError) {
+        console.warn("[RequestInterceptor] Failed to add CSRF headers:", csrfError);
       }
     }
 

@@ -5,7 +5,8 @@ from . import views
 from .views import (
     RoomViewSet, TopicViewSet, JobViewSet, PropertyViewSet,
     UserProfileViewSet, UserViewSet, MachineViewSet,
-    PreventiveMaintenanceImageUploadView, PreventiveMaintenanceViewSet
+    PreventiveMaintenanceImageUploadView, PreventiveMaintenanceViewSet,
+    MaintenanceProcedureViewSet
 )
 
 # Set the app name
@@ -13,14 +14,17 @@ app_name = 'myappLubd'
 
 # Create a router and register viewsets
 router = DefaultRouter()
-router.register(r'users', UserViewSet)
+# Register ViewSets with the router
+router.register(r'properties', PropertyViewSet, basename='property')
 router.register(r'rooms', RoomViewSet, basename='room')
-router.register(r'topics', TopicViewSet)
-router.register(r'jobs', JobViewSet)
-router.register(r'properties', PropertyViewSet)
-router.register(r'user-profiles', UserProfileViewSet)
+router.register(r'topics', TopicViewSet, basename='topic')
+router.register(r'jobs', JobViewSet, basename='job')
 router.register(r'preventive-maintenance', PreventiveMaintenanceViewSet, basename='preventive-maintenance')
+router.register(r'maintenance-procedures', MaintenanceProcedureViewSet, basename='maintenance-procedures')
 router.register(r'machines', MachineViewSet, basename='machine')
+router.register(r'users', UserViewSet, basename='user')
+router.register(r'user-profiles', UserProfileViewSet, basename='user-profile')
+
 
 # Define the URL patterns
 urlpatterns = [
@@ -46,6 +50,9 @@ urlpatterns = [
     # Health check
     path('api/v1/health/', views.health_check, name='health_check'),
     
+    # CSRF token endpoint
+    path('api/v1/csrf-token/', views.get_csrf_token, name='get_csrf_token'),
+    
     # Preventive maintenance endpoints
     path('api/v1/preventive-maintenance/<str:pm_id>/upload-images/', PreventiveMaintenanceImageUploadView.as_view(), name='upload_pm_images'),
     path('api/v1/preventive-maintenance/', views.get_preventive_maintenance_data, name='preventive_maintenance_data'),
@@ -53,6 +60,13 @@ urlpatterns = [
     path('api/v1/preventive-maintenance/rooms/', views.get_preventive_maintenance_rooms, name='preventive_maintenance_rooms'),
     path('api/v1/preventive-maintenance/topics/', views.get_preventive_maintenance_topics, name='preventive_maintenance_topics'),
     
+    # PDF Report Generation
+    path('api/v1/maintenance/report/pdf/', views.generate_maintenance_pdf_report, name='maintenance_pdf_report'),
+    
     # Property preventive maintenance
     path('api/v1/properties/<str:property_id>/is-preventivemaintenance/', views.property_is_preventivemaintenance, name='property_is_preventivemaintenance'),
+    
+    # Debug endpoints
+    path('api/v1/debug/rooms/', views.debug_rooms, name='debug_rooms'),
+    path('api/v1/test/rooms/all/', views.test_rooms_all, name='test_rooms_all'),
 ]

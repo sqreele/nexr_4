@@ -34,6 +34,14 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
   
   // Get and normalize properties from session
   useEffect(() => {
+    logDebug(`Properties from session useEffect triggered:`, {
+      hasSession: !!session,
+      hasUser: !!session?.user,
+      hasProperties: !!session?.user?.properties,
+      propertiesCount: session?.user?.properties?.length || 0,
+      properties: session?.user?.properties
+    });
+    
     if (session?.user?.properties) {
       // Get properties from session
       const properties = session.user.properties;
@@ -59,7 +67,7 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
         };
       });
       
-      logDebug(`Normalized ${normalizedProperties.length} properties`);
+      logDebug(`Normalized ${normalizedProperties.length} properties:`, normalizedProperties.map(p => ({ id: p.property_id, name: p.name })));
       setUserProperties(normalizedProperties);
     } else {
       logDebug('No properties in session');
@@ -70,6 +78,13 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
   // Load saved selected property from localStorage on initial render
   useEffect(() => {
     const savedPropertyId = typeof window !== 'undefined' ? localStorage.getItem("selectedPropertyId") : null;
+    
+    logDebug(`Property selection useEffect triggered:`, {
+      savedPropertyId,
+      userPropertiesCount: userProperties.length,
+      currentSelectedProperty: selectedProperty,
+      userPropertyIds: userProperties.map(p => p.property_id)
+    });
     
     if (savedPropertyId) {
       logDebug(`Found saved property ID in localStorage:`, savedPropertyId);
@@ -92,6 +107,11 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
       setSelectedPropertyState(firstPropertyId);
       localStorage.setItem("selectedPropertyId", firstPropertyId);
     }
+    
+    logDebug(`Property selection useEffect completed. Final state:`, {
+      selectedProperty: selectedProperty,
+      userPropertiesCount: userProperties.length
+    });
   }, [userProperties, selectedProperty, logDebug]);
   
   // Improved function to set the selected property

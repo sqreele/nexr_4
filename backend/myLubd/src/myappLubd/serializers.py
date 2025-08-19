@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Room, Topic, JobImage, Job, Property, UserProfile, Session, PreventiveMaintenance, Machine
+from .models import Room, Topic, JobImage, Job, Property, UserProfile, Session, PreventiveMaintenance, Machine, MaintenanceProcedure
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -321,12 +321,14 @@ class PreventiveMaintenanceListSerializer(serializers.ModelSerializer):
     machines = serializers.SerializerMethodField()
     property_id = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
+    procedure = serializers.SerializerMethodField()
 
     class Meta:
         model = PreventiveMaintenance
         fields = [
             'pm_id', 'job_id', 'job_description', 'scheduled_date', 'completed_date',
-            'frequency', 'next_due_date', 'status', 'topics', 'machines', 'property_id'
+            'frequency', 'next_due_date', 'status', 'topics', 'machines', 'property_id',
+            'procedure', 'notes'
         ]
         list_serializer_class = serializers.ListSerializer
 
@@ -351,6 +353,10 @@ class PreventiveMaintenanceListSerializer(serializers.ModelSerializer):
         if obj.scheduled_date and obj.scheduled_date < timezone.now():
             return 'overdue'
         return 'pending'
+
+    def get_procedure(self, obj):
+        return obj.procedure
+
 class MachineDetailSerializer(serializers.ModelSerializer):
     """Detailed serializer for machine details view"""
     property = PropertySerializer(read_only=True)
@@ -807,7 +813,8 @@ class PreventiveMaintenanceSerializer(serializers.ModelSerializer):
         fields = [
             'pm_id', 'pmtitle', 'topics', 'topic_ids', 'scheduled_date', 'completed_date',
             'property_id', 'machine_ids', 'machines', 'frequency', 'custom_days', 'next_due_date',
-            'before_image', 'after_image', 'before_image_url', 'after_image_url', 'notes'
+            'before_image', 'after_image', 'before_image_url', 'after_image_url', 'notes',
+            'procedure', 'created_by', 'updated_at'
         ]
         extra_kwargs = {
             'completed_date': {'required': False},
@@ -868,3 +875,119 @@ class PreventiveMaintenanceSerializer(serializers.ModelSerializer):
             if len(property_ids) > 1:
                 raise serializers.ValidationError("All machines must belong to the same property.")
         return data
+
+class MaintenanceStepSerializer(serializers.Serializer):
+    """Serializer for individual maintenance procedure steps"""
+    step_number = serializers.IntegerField(read_only=True)
+    title = serializers.CharField(max_length=200, help_text="Step title")
+    description = serializers.CharField(help_text="Detailed step description")
+    estimated_time = serializers.IntegerField(
+        min_value=1, 
+        help_text="Estimated time in minutes"
+    )
+    required_tools = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text="Tools required for this step"
+    )
+    safety_warnings = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text="Safety warnings for this step"
+    )
+    images = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text="Image URLs for this step"
+    )
+    notes = serializers.CharField(required=False, help_text="Additional notes")
+    created_at = serializers.DateTimeField(read_only=True)
+    updated_at = serializers.DateTimeField(read_only=True)
+
+
+class MaintenanceProcedureSerializer(serializers.ModelSerializer):
+    """Serializer for MaintenanceProcedure model"""
+    steps = MaintenanceStepSerializer(many=True, required=False)
+    steps_count = serializers.SerializerMethodField()
+    total_estimated_time = serializers.SerializerMethodField()
+    is_valid_procedure = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = MaintenanceProcedure
+        fields = [
+            'id', 'name', 'description', 'steps', 'steps_count', 'total_estimated_time',
+            'estimated_duration', 'required_tools', 'safety_notes', 'difficulty_level',
+            'is_valid_procedure', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
+    
+    def get_steps_count(self, obj):
+        return obj.get_steps_count()
+    
+    def get_total_estimated_time(self, obj):
+        return obj.get_total_estimated_time()
+    
+    def get_is_valid_procedure(self, obj):
+        is_valid, _ = obj.validate_steps()
+        return is_valid
+    
+    def validate_steps(self, value):
+        """Validate steps data"""
+        if not value:
+            return value
+        
+        for i, step in enumerate(value):
+            if not step.get('title'):
+                raise serializers.ValidationError(f"Step {i+1}: Title is required")
+            if not step.get('description'):
+                raise serializers.ValidationError(f"Step {i+1}: Description is required")
+            if not step.get('estimated_time') or step['estimated_time'] <= 0:
+                raise serializers.ValidationError(f"Step {i+1}: Valid estimated time is required")
+        
+        return value
+    
+    def create(self, validated_data):
+        steps_data = validated_data.pop('steps', [])
+        procedure = MaintenanceProcedure.objects.create(**validated_data)
+        
+        # Add steps if provided
+        for step_data in steps_data:
+            procedure.add_step(step_data)
+        
+        return procedure
+    
+    def update(self, instance, validated_data):
+        steps_data = validated_data.pop('steps', None)
+        
+        # Update basic fields
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        
+        # Update steps if provided
+        if steps_data is not None:
+            # Clear existing steps and add new ones
+            instance.steps = []
+            for step_data in steps_data:
+                instance.add_step(step_data)
+        
+        return instance
+
+
+class MaintenanceProcedureListSerializer(serializers.ModelSerializer):
+    """Simplified serializer for listing maintenance procedures"""
+    steps_count = serializers.SerializerMethodField()
+    total_estimated_time = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = MaintenanceProcedure
+        fields = [
+            'id', 'name', 'description', 'steps_count', 'total_estimated_time',
+            'estimated_duration', 'difficulty_level', 'created_at'
+        ]
+    
+    def get_steps_count(self, obj):
+        return obj.get_steps_count()
+    
+    def get_total_estimated_time(self, obj):
+        return obj.get_total_estimated_time()

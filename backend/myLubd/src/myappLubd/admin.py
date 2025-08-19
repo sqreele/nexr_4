@@ -10,7 +10,11 @@ from .models import (
     UserProfile,
     PreventiveMaintenance,
     Session,
-    Machine 
+    Machine,
+    MaintenanceProcedure,
+    MaintenanceChecklist,
+    MaintenanceHistory,
+    MaintenanceSchedule
 )
 # Add this new admin class for Machine
 @admin.register(Machine)
@@ -364,3 +368,79 @@ class SessionAdmin(admin.ModelAdmin):
         return obj.is_expired()
     is_expired_status.boolean = True
     is_expired_status.short_description = 'Is Expired'
+
+
+@admin.register(MaintenanceProcedure)
+class MaintenanceProcedureAdmin(admin.ModelAdmin):
+    list_display = ['name', 'estimated_duration', 'created_at', 'updated_at']
+    list_filter = ['created_at', 'updated_at']
+    search_fields = ['name', 'description']
+    readonly_fields = ['created_at', 'updated_at']
+    
+    fieldsets = (
+        ('Procedure Information', {
+            'fields': ('name', 'description', 'steps', 'estimated_duration')
+        }),
+        ('Requirements', {
+            'fields': ('required_tools', 'safety_notes')
+        }),
+        ('Timestamps', {
+            'classes': ('collapse',),
+            'fields': ('created_at', 'updated_at')
+        }),
+    )
+
+
+@admin.register(MaintenanceChecklist)
+class MaintenanceChecklistAdmin(admin.ModelAdmin):
+    list_display = ['maintenance', 'item', 'is_completed', 'completed_by', 'completed_at', 'order']
+    list_filter = ['is_completed', 'completed_at', 'order']
+    search_fields = ['item', 'maintenance__pm_id', 'maintenance__pmtitle']
+    readonly_fields = ['completed_at']
+    
+    fieldsets = (
+        ('Checklist Item', {
+            'fields': ('maintenance', 'item', 'description', 'order')
+        }),
+        ('Completion', {
+            'fields': ('is_completed', 'completed_by', 'completed_at')
+        }),
+    )
+
+
+@admin.register(MaintenanceHistory)
+class MaintenanceHistoryAdmin(admin.ModelAdmin):
+    list_display = ['maintenance', 'action', 'performed_by', 'timestamp']
+    list_filter = ['action', 'timestamp', 'performed_by']
+    search_fields = ['maintenance__pm_id', 'action', 'notes', 'performed_by__username']
+    readonly_fields = ['timestamp']
+    
+    fieldsets = (
+        ('History Record', {
+            'fields': ('maintenance', 'action', 'notes')
+        }),
+        ('Performer', {
+            'fields': ('performed_by', 'timestamp')
+        }),
+    )
+
+
+@admin.register(MaintenanceSchedule)
+class MaintenanceScheduleAdmin(admin.ModelAdmin):
+    list_display = ['maintenance', 'is_recurring', 'next_occurrence', 'last_occurrence', 'total_occurrences', 'is_active']
+    list_filter = ['is_recurring', 'is_active', 'next_occurrence', 'last_occurrence']
+    search_fields = ['maintenance__pm_id', 'maintenance__pmtitle']
+    readonly_fields = ['total_occurrences']
+    
+    fieldsets = (
+        ('Schedule Information', {
+            'fields': ('maintenance', 'is_recurring', 'next_occurrence', 'last_occurrence')
+        }),
+        ('Recurrence Pattern', {
+            'fields': ('recurrence_pattern', 'is_active')
+        }),
+        ('Statistics', {
+            'classes': ('collapse',),
+            'fields': ('total_occurrences',)
+        }),
+    )

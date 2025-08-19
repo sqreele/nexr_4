@@ -19,7 +19,9 @@ import {
   LogOut,
   PlusCircle,
   Bell,
-  ChevronDown,Activity
+  ChevronDown,
+  Activity,
+  FileText
 } from 'lucide-react';
 import {
   Breadcrumb,
@@ -35,6 +37,7 @@ import User from '@/app/dashboard/user';
 import { Sheet, SheetContent, SheetTrigger } from '@/app/components/ui/sheet';
 import { Input } from '@/app/components/ui/input';
 import { cn } from '@/app/lib/utils';
+import { PropertyDebug } from '@/app/components/debug/PropertyDebug';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -46,6 +49,7 @@ const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: Home },
   { href: '/dashboard/myJobs', label: 'My Jobs', icon: ShoppingCart },
   { href: '/dashboard/chartdashboad', label: 'Analytics', icon: LineChart },
+  { href: '/dashboard/jobs-report', label: 'Jobs Report', icon: FileText },
   { href: '/dashboard/profile', label: 'Profile', icon: Users2 },
   { href: '/dashboard/createJob', label: 'Create Job', icon: PlusCircle },
   { href: '/dashboard/Preventive_maintenance', label: 'PM', icon: PlusCircle },
@@ -69,6 +73,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <main className="flex-1 p-3 sm:p-4 lg:p-6 overflow-auto transition-colors">
           <div className="mx-auto w-full max-w-7xl">{children}</div>
         </main>
+        <PropertyDebug />
       </div>
     </div>
   );

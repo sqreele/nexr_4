@@ -133,6 +133,7 @@ export default function JobList({ jobs, filter, properties, selectedRoom, onRoom
     console.log('🔍 Filtering job:', {
       jobId: job.job_id,
       selectedProperty,
+      selectedRoom,
       hasProfileImage: !!job.profile_image,
       profileImageProperties: job.profile_image?.properties,
       hasRooms: !!job.rooms,
@@ -177,25 +178,57 @@ export default function JobList({ jobs, filter, properties, selectedRoom, onRoom
       matchesProperty = true;
     }
     
-    // Property filtering enabled
-    
-    console.log('🔍 Job property match result:', { jobId: job.job_id, matchesProperty });
-    
-    if (!matchesProperty) return false;
+    if (!matchesProperty) {
+      console.log('❌ Job', job.job_id, 'filtered out by property');
+      return false;
+    }
 
+    // Room filtering
+    if (selectedRoom) {
+      if (!job.rooms || !Array.isArray(job.rooms) || job.rooms.length === 0) {
+        console.log('❌ Job', job.job_id, 'filtered out by room - no rooms');
+        return false;
+      }
+
+      const matchesRoom = job.rooms.some((room: any) => {
+        if (typeof room === "string" || typeof room === "number") {
+          return String(room) === selectedRoom;
+        }
+        if (room && typeof room === "object" && "room_id" in room) {
+          return String(room.room_id) === selectedRoom;
+        }
+        if (room && typeof room === "object" && "id" in room) {
+          return String(room.id) === selectedRoom;
+        }
+        return false;
+      });
+
+      if (!matchesRoom) {
+        console.log('❌ Job', job.job_id, 'filtered out by room - no room match');
+        return false;
+      }
+    }
+
+    // Status filtering
     let matchesStatus = true;
     switch (filter) {
-      case 'waiting_sparepart':
-        matchesStatus = ['in_progress', 'waiting_sparepart'].includes(job.status);
+      case 'all':
+        matchesStatus = true;
         break;
       case 'pending':
         matchesStatus = job.status === 'pending';
+        break;
+      case 'in_progress':
+        matchesStatus = job.status === 'in_progress';
         break;
       case 'completed':
         matchesStatus = job.status === 'completed';
         break;
       case 'cancelled':
         matchesStatus = job.status === 'cancelled';
+        break;
+      case 'waiting_sparepart':
+        matchesStatus = job.status === 'waiting_sparepart';
         break;
       case 'defect':
         matchesStatus = job.is_defective === true;

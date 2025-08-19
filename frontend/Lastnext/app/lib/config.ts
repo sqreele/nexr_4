@@ -13,19 +13,21 @@ export const API_CONFIG = {
       (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "https://pcms.live");
   })(),
   
-  // ✅ Add all missing endpoints - use Next.js API routes (no /api prefix needed)
+  // ✅ Add all missing endpoints - use Django API routes
   endpoints: {
-    token: '/auth/token/',
-    tokenRefresh: '/auth/token/refresh/',
-    userProfile: '/user-profiles/',
-    properties: '/properties/',
-    rooms: '/rooms/',
-    jobs: '/jobs/',
-    topics: '/topics/',
-    machines: '/machines/',
-    preventiveMaintenance: '/preventive-maintenance/',
-    authForgotPassword: '/auth/password/forgot/',
-    authResetPassword: '/auth/password/reset/',
+    token: '/api/v1/token/',
+    tokenRefresh: '/api/v1/token/refresh/',
+    userProfile: '/api/v1/user-profiles/',
+    properties: '/api/v1/properties/',
+    rooms: '/api/v1/rooms/',
+    jobs: '/api/v1/jobs/',
+    topics: '/api/v1/topics/',
+    machines: '/api/v1/machines/',
+    preventiveMaintenance: '/api/v1/preventive-maintenance/',
+    authForgotPassword: '/api/v1/auth/password/forgot/',
+    authResetPassword: '/api/v1/auth/password/reset/',
+    health: '/api/v1/health/',
+    csrfToken: '/api/v1/csrf-token/',
   }
 };
 

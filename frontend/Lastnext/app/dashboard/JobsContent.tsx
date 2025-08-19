@@ -7,7 +7,7 @@ import JobList from "@/app/components/jobs/jobList";
 import { Job, Property, TabValue } from "@/app/lib/types";
 import {
   Inbox, Clock, PlayCircle, CheckCircle2, XCircle,
-  AlertTriangle, Filter, ChevronDown, Wrench,
+  AlertTriangle, Filter, ChevronDown, Wrench, Settings,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent,
@@ -31,6 +31,7 @@ interface ExtendedJob extends Job {
 const tabConfig = [
   { value: "all", label: "All Jobs", icon: Inbox },
   { value: "pending", label: "Pending", icon: Clock },
+  { value: "in_progress", label: "In Progress", icon: Settings },
   { value: "waiting_sparepart", label: "Waiting Sparepart", icon: PlayCircle },
   { value: "completed", label: "Completed", icon: CheckCircle2 },
   { value: "cancelled", label: "Cancelled", icon: XCircle },

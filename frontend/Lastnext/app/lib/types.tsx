@@ -166,7 +166,7 @@ export interface UserFilterProps {
   onSelectUser: (user: string | null) => void;
 }
 
-export type TabValue = 'all' | 'waiting_sparepart' | 'pending' | 'completed' | 'cancelled' | 'defect' | 'preventive_maintenance';
+export type TabValue = 'all' | 'waiting_sparepart' | 'pending' | 'in_progress' | 'completed' | 'cancelled' | 'defect' | 'preventive_maintenance';
 export type SortOrder = 'Newest first' | 'Oldest first';
 
 export interface FilterState {
@@ -218,6 +218,7 @@ export const FILTER_TITLES: Record<TabValue, string> = {
   all: 'All Jobs Report',
   waiting_sparepart: 'Waiting Parts Report',
   pending: 'Pending Jobs Report',
+  in_progress: 'In Progress Report',
   completed: 'Completed Jobs Report',
   cancelled: 'Cancelled Jobs Report',
   defect: 'Defective Jobs Report',

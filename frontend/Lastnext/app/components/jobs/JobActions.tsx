@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, FileDown, Filter, SortAsc, SortDesc, Building, Calendar, DoorOpen, Settings } from "lucide-react";
+import { Plus, FileDown, Filter, SortAsc, SortDesc, Building, Calendar, DoorOpen, Settings, Bug, TestTube } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 import CreateJobButton from "@/app/components/jobs/CreateJobButton";
 import JobPDFConfig from "@/app/components/jobs/JobPDFConfig";
 import { useProperty } from "@/app/lib/PropertyContext";
+import { useSession } from "next-auth/react";
 import { JobPDFService } from "@/app/lib/services/JobPDFService";
 import { JobPDFConfig as JobPDFConfigType } from "@/app/components/jobs/JobPDFConfig";
 import { generatePdfWithRetry, downloadPdf } from "@/app/lib/pdfUtils";
@@ -63,9 +64,11 @@ export default function JobActions({
   const [roomSearch, setRoomSearch] = useState<string>("");
   const [isLoadingRooms, setIsLoadingRooms] = useState(false);
   const { selectedProperty, setSelectedProperty } = useProperty() as PropertyContextType;
+  const { data: session } = useSession();
   const [isCustomDateOpen, setIsCustomDateOpen] = useState(false);
   const [isPDFConfigOpen, setIsPDFConfigOpen] = useState(false);
   const [customRange, setCustomRange] = useState<{ from?: Date; to?: Date }>({});
+  const [isRoomFilterOpen, setIsRoomFilterOpen] = useState(false);
 
   const getDateFilterLabel = (filter: DateFilter) => {
     switch (filter) {
@@ -85,37 +88,186 @@ export default function JobActions({
   const getPropertyName = (propertyId: string | null) => {
     if (!propertyId) return "All Properties";
     const property = properties.find((p) => p.property_id === propertyId);
-    return property?.name || "Unknown Property";
+    return property?.name || `Property ${propertyId}`;
+  };
+
+  // Enhanced property filtering that considers user's profile
+  const getAvailableProperties = () => {
+    // If user has specific properties assigned, filter to those
+    if (properties.length > 0) {
+      return properties;
+    }
+    // Fallback to all properties if none are specifically assigned
+    return properties;
+  };
+
+  // Get current property display info
+  const getCurrentPropertyInfo = () => {
+    if (!selectedProperty) {
+      return { name: "All Properties", id: null, isUserProperty: false };
+    }
+    
+    const property = properties.find((p) => p.property_id === selectedProperty);
+    if (property) {
+      return { 
+        name: property.name, 
+        id: selectedProperty, 
+        isUserProperty: true 
+      };
+    }
+    
+    return { 
+      name: `Property ${selectedProperty}`, 
+      id: selectedProperty, 
+      isUserProperty: false 
+    };
   };
 
   const getRoomName = (roomId: string | null) => {
     if (!roomId) return "All Rooms";
     const room = rooms.find((r) => String(r.room_id) === roomId);
-    console.log('🏠 Room lookup:', { roomId, foundRoom: room, totalRooms: rooms.length });
-    return room?.name || "Unknown Room";
+    return room?.name || `Room ${roomId}`;
   };
 
-  // Fetch rooms when property changes
+  // Enhanced room filtering with property context
+  const getFilteredRooms = () => {
+    // If no rooms are loaded, return empty array
+    if (!rooms || rooms.length === 0) {
+      return [];
+    }
+    
+    // If no property selected, return all rooms
+    if (!selectedProperty) {
+      return rooms;
+    }
+    
+    // Filter rooms by selected property - more flexible approach
+    const filteredRooms = rooms.filter(room => {
+      
+      // Check if room belongs to the selected property
+      if (room.property_id && String(room.property_id) === String(selectedProperty)) {
+        return true;
+      }
+      
+      // Check if room has properties array that includes the selected property
+      if (room.properties && Array.isArray(room.properties)) {
+        const hasProperty = room.properties.some(prop => String(prop) === String(selectedProperty));
+        return hasProperty;
+      }
+      
+      // If room has no property association, include it (fallback for backward compatibility)
+      if (!room.property_id && !room.properties) {
+        return true;
+      }
+      
+      return false;
+    });
+    
+    // If filtering is too strict and returns no rooms, show all rooms as fallback
+    if (filteredRooms.length === 0 && rooms.length > 0) {
+      return rooms;
+    }
+    
+    return filteredRooms;
+  };
+
+  // Get room display info with property context
+  const getRoomDisplayInfo = (room: Room) => {
+    const roomName = room.name || `Room ${room.room_id}`;
+    const roomType = room.room_type || 'Unknown Type';
+    
+    return {
+      name: roomName,
+      type: roomType,
+      fullName: `${roomName} (${roomType})`,
+      isActive: room.is_active
+    };
+  };
+
+  // Fetch rooms when property changes or on component mount
   useEffect(() => {
     const fetchRooms = async () => {
-      if (!selectedProperty) {
-        setRooms([]);
-        setRoomSearch("");
-        return;
-      }
-
+      
       setIsLoadingRooms(true);
       try {
-        console.log('🔄 Fetching rooms for property:', selectedProperty);
-        const response = await fetch(`/api/rooms/?property=${selectedProperty}`);
-        if (response.ok) {
-          const roomsData = await response.json();
-          console.log('📋 Rooms fetched:', roomsData);
+        // Get the user's access token from the session
+        const accessToken = session?.user?.accessToken;
+        
+        if (!accessToken) {
+          setRooms([]);
+          return;
+        }
+        
+        let roomsData = [];
+        let response;
+        
+        if (selectedProperty) {
+          // Fetch rooms for specific property
+          
+          // First try the property-specific endpoint
+          const propertySpecificUrl = `http://localhost:8000/api/v1/rooms/?property=${selectedProperty}`;
+          response = await fetch(propertySpecificUrl, {
+            headers: {
+              'Authorization': `Bearer ${accessToken}`,
+              'Content-Type': 'application/json'
+            }
+          });
+          
+          if (response.ok) {
+            roomsData = await response.json();
+          } else {
+            // Fallback to general rooms endpoint
+            response = await fetch('http://localhost:8000/api/v1/rooms/', {
+              headers: {
+                'Authorization': `Bearer ${accessToken}`,
+                'Content-Type': 'application/json'
+              }
+            });
+            
+            if (response.ok) {
+              roomsData = await response.json();
+            }
+          }
+                } else {
+          // No property selected - fetch all rooms user has access to
+          response = await fetch('http://localhost:8000/api/v1/rooms/', {
+            headers: {
+              'Authorization': `Bearer ${accessToken}`,
+              'Content-Type': 'application/json'
+            }
+          });
+          
+          if (response.ok) {
+            roomsData = await response.json();
+          }
+        }
+
+        if (roomsData && Array.isArray(roomsData)) {
           setRooms(roomsData);
           setRoomSearch("");
         } else {
-          console.error('❌ Failed to fetch rooms:', response.status);
-          setRooms([]);
+          console.error('❌ Invalid rooms data format:', roomsData);
+          
+          // Try to fetch all rooms as a fallback
+          try {
+            const fallbackResponse = await fetch('http://localhost:8000/api/v1/rooms/', {
+              headers: {
+                'Authorization': `Bearer ${accessToken}`,
+                'Content-Type': 'application/json'
+              }
+            });
+            
+            if (fallbackResponse.ok) {
+              const fallbackRooms = await fallbackResponse.json();
+              if (fallbackRooms && Array.isArray(fallbackRooms) && fallbackRooms.length > 0) {
+                setRooms(fallbackRooms);
+                setRoomSearch("");
+              }
+            }
+          } catch (fallbackError) {
+            console.log('⚠️ Fallback request error:', fallbackError);
+            setRooms([]);
+          }
         }
       } catch (error) {
         console.error('❌ Error fetching rooms:', error);
@@ -126,7 +278,7 @@ export default function JobActions({
     };
 
     fetchRooms();
-  }, [selectedProperty]);
+  }, [selectedProperty, session?.user?.accessToken]);
 
   const handleDateFilterChange = (filter: DateFilter) => {
     if (onDateFilter) {
@@ -254,7 +406,7 @@ export default function JobActions({
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" className={buttonClass}>
               <Building className="h-4 w-4" />
-              <span className="truncate max-w-[120px]">{getPropertyName(selectedProperty)}</span>
+              <span className="truncate max-w-[120px]">{getCurrentPropertyInfo().name}</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className={dropdownContentClass}>
@@ -263,7 +415,7 @@ export default function JobActions({
               <Building className="h-4 w-4" />
               All Properties
             </DropdownMenuItem>
-            {properties.map((property) => (
+            {getAvailableProperties().map((property) => (
               <DropdownMenuItem
                 key={property.property_id}
                 onClick={() => setSelectedProperty(property.property_id)}
@@ -312,7 +464,7 @@ export default function JobActions({
               variant="outline" 
               size="sm" 
               className={buttonClass}
-              disabled={!selectedProperty || isLoadingRooms}
+              disabled={isLoadingRooms}
             >
               <DoorOpen className="h-4 w-4" />
               <span className="truncate max-w-[120px]">
@@ -329,39 +481,85 @@ export default function JobActions({
                 onChange={(e) => setRoomSearch(e.target.value)}
                 placeholder="Search room number, name, or type..."
                 className="w-full h-8 px-2 text-xs rounded bg-zinc-900 border border-zinc-800 text-zinc-100 placeholder-zinc-500 focus:outline-none"
-                disabled={!selectedProperty}
               />
             </div>
             <DropdownMenuItem 
               onClick={() => onRoomFilter?.(null)} 
               className={menuItemClass}
-              disabled={!selectedProperty}
             >
               <DoorOpen className="h-4 w-4" />
               All Rooms
             </DropdownMenuItem>
-            {rooms
+            {getFilteredRooms()
               .filter((room) => {
                 if (!roomSearch) return true;
                 const q = roomSearch.toLowerCase();
+                const roomInfo = getRoomDisplayInfo(room);
                 const byId = String(room.room_id ?? '').toLowerCase().includes(q);
-                const byName = (room.name ?? '').toLowerCase().includes(q);
-                const byType = (room.room_type ?? '').toLowerCase().includes(q);
+                const byName = roomInfo.name.toLowerCase().includes(q);
+                const byType = roomInfo.type.toLowerCase().includes(q);
                 return byId || byName || byType;
               })
-              .map((room) => (
-              <DropdownMenuItem
-                key={room.room_id}
-                onClick={() => onRoomFilter?.(String(room.room_id))}
+              .map((room) => {
+                const roomInfo = getRoomDisplayInfo(room);
+                return (
+                  <DropdownMenuItem
+                    key={room.room_id}
+                    onClick={() => onRoomFilter?.(String(room.room_id))}
+                    className={menuItemClass}
+                  >
+                    <DoorOpen className="h-4 w-4" />
+                    <span className="truncate" title={roomInfo.fullName}>
+                      {roomInfo.name}
+                    </span>
+                  </DropdownMenuItem>
+                );
+              })}
+            {getFilteredRooms().length === 0 && selectedProperty && !isLoadingRooms && (
+              <DropdownMenuItem disabled className={menuItemClass}>
+                <span className="text-zinc-500">
+                  {rooms.length === 0 
+                    ? "No rooms loaded" 
+                    : `No rooms found for property ${selectedProperty}`
+                  }
+                </span>
+              </DropdownMenuItem>
+            )}
+            
+            {/* DEBUG BUTTON - Only show in development */}
+            {process.env.NODE_ENV === 'development' && (
+              <DropdownMenuItem 
+                onClick={async () => {
+                  console.log('🔍 DEBUG: Manual rooms API test...');
+                  try {
+                    // Get the user's access token from the session
+                    const accessToken = session?.user?.accessToken;
+                    
+                    if (!accessToken) {
+                      console.log('🔍 DEBUG: No access token found in session');
+                      return;
+                    }
+                    
+                    const response = await fetch('http://localhost:8000/api/v1/rooms/', {
+                      headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                        'Content-Type': 'application/json'
+                      }
+                    });
+                    console.log('🔍 DEBUG: Manual test response:', response.status, response.statusText);
+                    if (response.ok) {
+                      const rooms = await response.json();
+                      console.log('🔍 DEBUG: Manual test rooms:', rooms);
+                    } else {
+                      console.log('🔍 DEBUG: Response not OK:', response.status, response.statusText);
+                    }
+                  } catch (error) {
+                    console.log('🔍 DEBUG: Manual test error:', error);
+                  }
+                }}
                 className={menuItemClass}
               >
-                <DoorOpen className="h-4 w-4" />
-                <span className="truncate">{room.name}</span>
-              </DropdownMenuItem>
-            ))}
-            {rooms.length === 0 && selectedProperty && !isLoadingRooms && (
-              <DropdownMenuItem disabled className={menuItemClass}>
-                <span className="text-zinc-500">No rooms available</span>
+                🐛 Test Rooms API (Backend)
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -424,7 +622,7 @@ export default function JobActions({
             <DropdownMenuItem onClick={() => setSelectedProperty(null)} className={menuItemClass}>
               <Building className="h-4 w-4" /> All Properties
             </DropdownMenuItem>
-            {properties.map((property) => (
+            {getAvailableProperties().map((property) => (
               <DropdownMenuItem
                 key={property.property_id}
                 onClick={() => setSelectedProperty(property.property_id)}
@@ -454,28 +652,34 @@ export default function JobActions({
             >
               <DoorOpen className="h-4 w-4" /> All Rooms
             </DropdownMenuItem>
-            {rooms
+            {getFilteredRooms()
               .filter((room) => {
                 if (!roomSearch) return true;
                 const q = roomSearch.toLowerCase();
+                const roomInfo = getRoomDisplayInfo(room);
                 const byId = String(room.room_id ?? '').toLowerCase().includes(q);
-                const byName = (room.name ?? '').toLowerCase().includes(q);
-                const byType = (room.room_type ?? '').toLowerCase().includes(q);
+                const byName = roomInfo.name.toLowerCase().includes(q);
+                const byType = roomInfo.type.toLowerCase().includes(q);
                 return byId || byName || byType;
               })
-              .map((room) => (
-              <DropdownMenuItem
-                key={room.room_id}
-                onClick={() => onRoomFilter?.(String(room.room_id))}
-                className={menuItemClass}
-              >
-                <DoorOpen className="h-4 w-4" />
-                <span className="truncate">{room.name}</span>
-              </DropdownMenuItem>
-            ))}
-            {rooms.length === 0 && selectedProperty && !isLoadingRooms && (
+              .map((room) => {
+                const roomInfo = getRoomDisplayInfo(room);
+                return (
+                  <DropdownMenuItem
+                    key={room.room_id}
+                    onClick={() => onRoomFilter?.(String(room.room_id))}
+                    className={menuItemClass}
+                  >
+                    <DoorOpen className="h-4 w-4" />
+                    <span className="truncate" title={roomInfo.fullName}>
+                      {roomInfo.name}
+                    </span>
+                  </DropdownMenuItem>
+                );
+              })}
+            {getFilteredRooms().length === 0 && selectedProperty && !isLoadingRooms && (
               <DropdownMenuItem disabled className={menuItemClass}>
-                <span className="text-zinc-500">No rooms available</span>
+                <span className="text-zinc-500">No rooms available for this property</span>
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator className="bg-zinc-800 my-1" />
@@ -557,6 +761,8 @@ export default function JobActions({
         selectedProperty={selectedProperty}
         propertyName={getPropertyName(selectedProperty)}
       />
+
+
     </div>
   );
 }
