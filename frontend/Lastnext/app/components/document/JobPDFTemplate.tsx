@@ -4,6 +4,18 @@ import { Document, Page, Text, View, StyleSheet, Image, Font } from '@react-pdf/
 import { Job, TabValue, FILTER_TITLES } from '@/app/lib/types';
 import { JobPDFConfig } from '@/app/components/jobs/JobPDFConfig';
 
+// Map UI page size values to @react-pdf/renderer accepted values
+const normalizePageSize = (size: JobPDFConfig['pageSize']) => {
+  switch (size) {
+    case 'Letter':
+      return 'LETTER';
+    case 'Legal':
+      return 'LEGAL';
+    default:
+      return size; // 'A4'
+  }
+};
+
 // Register fonts
 Font.register({
   family: 'Sarabun',
@@ -227,7 +239,7 @@ const JobPDFTemplate: React.FC<JobPDFTemplateProps> = ({
   if (processedJobs.length === 0) {
     return (
       <Document>
-        <Page size={config.pageSize} orientation={config.orientation} style={styles.page}>
+        <Page size={normalizePageSize(config.pageSize)} orientation={config.orientation} style={styles.page}>
           {config.watermark && (
             <Text style={styles.watermark}>CONFIDENTIAL</Text>
           )}
@@ -249,7 +261,7 @@ const JobPDFTemplate: React.FC<JobPDFTemplateProps> = ({
   return (
     <Document>
       {pages.map((pageData, pageIndex) => (
-        <Page key={pageIndex} size={config.pageSize} orientation={config.orientation} style={styles.page}>
+        <Page key={pageIndex} size={normalizePageSize(config.pageSize)} orientation={config.orientation} style={styles.page}>
           {config.watermark && (
             <Text style={styles.watermark}>CONFIDENTIAL</Text>
           )}
@@ -357,7 +369,8 @@ function sortJobs(jobs: Job[], sortBy: string, sortOrder: 'asc' | 'desc'): Job[]
                     (statusOrder[b.status as keyof typeof statusOrder] || 0);
         break;
       case 'title':
-        comparison = (a.title || '').localeCompare(b.title || '');
+        // Fallback to job_id since Job type has no title
+        comparison = (a.job_id || '').localeCompare(b.job_id || '');
         break;
       default:
         comparison = 0;
@@ -474,8 +487,8 @@ function renderJobsList(jobs: Job[], styles: any, config: JobPDFConfig) {
         <Text style={styles.label}>Job ID:</Text>
         <Text style={styles.value}>{job.job_id}</Text>
         
-        <Text style={styles.label}>Title:</Text>
-        <Text style={styles.value}>{truncateText(job.title || 'No Title')}</Text>
+        <Text style={styles.label}>Job ID:</Text>
+        <Text style={styles.value}>{truncateText(job.job_id || 'No ID')}</Text>
         
         <Text style={styles.label}>Description:</Text>
         <Text style={styles.value}>{truncateText(job.description || 'No description')}</Text>

@@ -1,11 +1,11 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/app/lib/auth';
 import { API_CONFIG } from '@/app/lib/config';
 
 export async function POST(
-  request: NextRequest,
-  { params }: { params: { pm_id: string } }
+  request: Request,
+  { params }: any
 ) {
   try {
     // Get session to verify authentication

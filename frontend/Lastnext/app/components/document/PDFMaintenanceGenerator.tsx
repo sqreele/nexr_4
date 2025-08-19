@@ -107,7 +107,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
   };
 
   // Helper function to get safe image URL for PDF compatibility
-  const getSafeImageUrl = async (imageUrl: string | null | undefined): Promise<string | undefined> => {
+  const getSafeImageUrl = (imageUrl: string | null | undefined): string | undefined => {
     if (!imageUrl) return undefined;
     
     console.log('PDF Debug - Processing image URL:', imageUrl);
@@ -421,7 +421,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
                 resolve(img);
               };
               
-              const onError = (error) => {
+              const onError = (error: unknown) => {
                 console.error(`PDF Debug - Image ${index} failed to load:`, error);
                 console.error(`PDF Debug - Failed image src:`, img.src);
                 resolve(img);
@@ -1125,7 +1125,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
                </div>
                  );
                }
-             })()}
+             )()}
            </div>
          ))}
        </div>

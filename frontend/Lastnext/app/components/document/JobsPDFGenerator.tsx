@@ -424,8 +424,8 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
                         imageUrlsLength: job.image_urls?.length || 0,
                         firstImage: job.images?.[0],
                         firstImageUrl: job.image_urls?.[0],
-                        jpegPathAvailable: job.images?.[0]?.jpeg_path || 'No JPEG path',
-                        jpegPathValue: job.images?.[0]?.jpeg_path
+                        jpegPathAvailable: ((job.images as any)?.[0]?.jpeg_path) || 'No JPEG path',
+                        jpegPathValue: (job.images as any)?.[0]?.jpeg_path
                       });
                     
                     if (job.images && job.images.length > 0) {
@@ -468,9 +468,9 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
                     
                     // For PDF generation, prioritize JPEG versions when available
                     // @react-pdf/renderer only supports JPG, JPEG, PNG, and GIF
-                    if (job.images && job.images.length > 0 && job.images[0]?.jpeg_path) {
+                    if (job.images && job.images.length > 0 && (job.images as any)[0]?.jpeg_path) {
                       console.log('PDF Debug - JPEG path available, using JPEG version for PDF generation');
-                      const jpegUrl = (process.env.NEXT_PUBLIC_MEDIA_URL || 'http://localhost:8000') + job.images[0].jpeg_path;
+                      const jpegUrl = (process.env.NEXT_PUBLIC_MEDIA_URL || 'http://localhost:8000') + (job.images as any)[0].jpeg_path;
                       imageUrl = jpegUrl;
                       console.log('PDF Debug - Switched to JPEG URL:', jpegUrl);
                     } else if (imageUrl && imageUrl.toLowerCase().endsWith('.webp')) {
@@ -517,12 +517,12 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
 
                     
                     console.log('PDF Debug - Final image processing:', {
-                      originalUrl: job.images[0]?.image_url || job.image_urls[0],
+                      originalUrl: (job.images && job.images[0]?.image_url) || (job.image_urls && job.image_urls[0]),
                       processedUrl: imageUrl,
                       finalUrl: imageUrl,
                       imageSource: imageSource,
-                      hasJpegPath: !!job.images?.[0]?.jpeg_path,
-                      jpegPath: job.images?.[0]?.jpeg_path,
+                      hasJpegPath: !!((job.images as any)?.[0]?.jpeg_path),
+                      jpegPath: (job.images as any)?.[0]?.jpeg_path,
                       isWebP: imageUrl.toLowerCase().includes('.webp'),
                       convertedToJpeg: imageUrl.toLowerCase().includes('.jpg') || imageUrl.toLowerCase().includes('.jpeg'),
                       finalExtension: imageUrl.split('.').pop()?.toLowerCase()
@@ -592,12 +592,7 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
                         src={imageUrl}
                         style={styles.jobImage}
                         cache={false}
-                        onError={(error) => {
-                          console.error('PDF Image loading error:', error);
-                          console.log('PDF Debug - Image failed to load, URL was:', imageUrl);
-                          console.log('PDF Debug - Error details:', error);
-                        }}
-                      />
+                                              />
                     );
                     } catch (imageError) {
                       console.error('PDF Image processing error:', imageError);
