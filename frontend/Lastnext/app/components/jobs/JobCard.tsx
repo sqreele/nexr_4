@@ -17,7 +17,7 @@ import { useRouter } from "next/navigation";
 import { useProperty } from "@/app/lib/PropertyContext";
 import { MissingImage } from "@/app/components/jobs/MissingImage";
 import { createImageUrl } from "@/app/lib/utils/image-utils";
-import { formatDate } from "@/app/lib/utils/date-utils";
+import { formatDate, formatDateTime } from "@/app/lib/utils/date-utils";
 
 interface JobCardProps {
   job: Job;
