@@ -357,7 +357,7 @@ function sortJobs(jobs: Job[], sortBy: string, sortOrder: 'asc' | 'desc'): Job[]
                     (statusOrder[b.status as keyof typeof statusOrder] || 0);
         break;
       case 'title':
-        comparison = (a.title || '').localeCompare(b.title || '');
+        comparison = (a.description || '').localeCompare(b.description || '');
         break;
       default:
         comparison = 0;
@@ -473,9 +473,6 @@ function renderJobsList(jobs: Job[], styles: any, config: JobPDFConfig) {
       <View style={styles.infoColumn}>
         <Text style={styles.label}>Job ID:</Text>
         <Text style={styles.value}>{job.job_id}</Text>
-        
-        <Text style={styles.label}>Title:</Text>
-        <Text style={styles.value}>{truncateText(job.title || 'No Title')}</Text>
         
         <Text style={styles.label}>Description:</Text>
         <Text style={styles.value}>{truncateText(job.description || 'No description')}</Text>
