@@ -421,7 +421,7 @@ const PDFMaintenanceGenerator: React.FC<PDFMaintenanceGeneratorProps> = ({ initi
                 resolve(img);
               };
               
-              const onError = (error) => {
+              const onError = (error: Event) => {
                 console.error(`PDF Debug - Image ${index} failed to load:`, error);
                 console.error(`PDF Debug - Failed image src:`, img.src);
                 resolve(img);
