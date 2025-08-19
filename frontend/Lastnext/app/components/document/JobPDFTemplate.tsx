@@ -593,7 +593,7 @@ function resolveImageUrl(imageUrl: string): string {
   if (imageUrl.startsWith('http')) {
     return imageUrl;
   }
-  return `${process.env.NEXT_PUBLIC_MEDIA_URL || 'http://localhost:8000'}${imageUrl}`;
+  return `${process.env.NEXT_PUBLIC_MEDIA_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : 'https://pcms.live')}${imageUrl}`;
 }
 
 export default JobPDFTemplate;

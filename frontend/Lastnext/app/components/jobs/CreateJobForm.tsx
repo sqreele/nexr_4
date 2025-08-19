@@ -19,7 +19,9 @@ import { useRouter } from 'next/navigation';
 import { useUser } from '@/app/lib/user-context';
 import { useJob } from '@/app/lib/JobContext';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'development' 
+  ? 'http://localhost:8000' 
+  : 'https://pcms.live');
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 interface FormValues {
@@ -104,8 +106,8 @@ const CreateJobForm: React.FC<{ onJobCreated?: () => void }> = ({ onJobCreated }
         return;
       }
       const [roomsResponse, topicsResponse] = await Promise.all([
-        axios.get(`/api/rooms/?property=${selectedProperty}`, { headers }),
-        axios.get(`/api/topics/`, { headers }),
+        axios.get(`${API_BASE_URL}/api/rooms/?property=${selectedProperty}`, { headers }),
+        axios.get(`${API_BASE_URL}/api/topics/`, { headers }),
       ]);
 
       if (!Array.isArray(roomsResponse.data)) throw new Error('Invalid rooms data');
@@ -117,13 +119,13 @@ const CreateJobForm: React.FC<{ onJobCreated?: () => void }> = ({ onJobCreated }
       console.error('Fetch error:', fetchError);
       setError('Failed to load rooms/topics.');
     }
-  }, [session?.user?.accessToken, selectedProperty]);
+  }, [session?.user?.accessToken, selectedProperty, API_BASE_URL]);
 
   useEffect(() => {
     if (status === 'authenticated' && session?.user?.accessToken) {
       fetchData();
     }
-  }, [status, session?.user?.accessToken, fetchData, selectedProperty]);
+  }, [status, session?.user?.accessToken, fetchData, selectedProperty, API_BASE_URL]);
 
   const formatApiErrors = (data: any): string => {
     if (!data) return 'Unknown error';
