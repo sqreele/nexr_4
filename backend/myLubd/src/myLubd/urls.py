@@ -19,7 +19,6 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-import debug_toolbar
 from myappLubd import views as app_views
 
 urlpatterns = [
@@ -31,7 +30,11 @@ urlpatterns = [
 
 # Debug Toolbar
 if settings.DEBUG:
-    urlpatterns += [path('__debug__/', include(debug_toolbar.urls))]
+    try:
+        import debug_toolbar
+        urlpatterns += [path('__debug__/', include(debug_toolbar.urls))]
+    except ImportError:
+        pass
 
 # Serve media files always, even if DEBUG=False (handled by NGINX in production)
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

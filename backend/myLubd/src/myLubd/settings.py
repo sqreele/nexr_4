@@ -64,12 +64,23 @@ INSTALLED_APPS = [
     'rest_framework',
     'myappLubd',
     'corsheaders',
-    'debug_toolbar',
     'rest_framework_simplejwt',
-    'dbbackup',
     'django_filters'
-    
 ]
+
+# Conditionally add optional packages if available
+if DEBUG:
+    try:
+        import debug_toolbar
+        INSTALLED_APPS.append('debug_toolbar')
+    except ImportError:
+        pass
+
+try:
+    import dbbackup
+    INSTALLED_APPS.append('dbbackup')
+except ImportError:
+    pass
 
 # Middleware
 MIDDLEWARE = [
@@ -81,9 +92,15 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'debug_toolbar.middleware.DebugToolbarMiddleware',
-   
 ]
+
+# Conditionally add debug_toolbar middleware if available and in debug mode
+if DEBUG:
+    try:
+        import debug_toolbar
+        MIDDLEWARE.append('debug_toolbar.middleware.DebugToolbarMiddleware')
+    except ImportError:
+        pass
 
 # URLs and WSGI
 ROOT_URLCONF = 'myLubd.urls'
