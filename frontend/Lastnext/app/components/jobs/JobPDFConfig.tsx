@@ -26,7 +26,7 @@ export interface JobPDFConfig {
   includeStatistics: boolean;
   includeCharts: boolean;
   reportTitle: string;
-  pageSize: 'A4' | 'Letter' | 'Legal';
+  pageSize: 'A4' | 'LETTER' | 'LEGAL';
   orientation: 'portrait' | 'landscape';
   includeFooter: boolean;
   includePageNumbers: boolean;
@@ -128,8 +128,8 @@ export default function JobPDFConfig({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="A4">A4</SelectItem>
-                    <SelectItem value="Letter">Letter</SelectItem>
-                    <SelectItem value="Legal">Legal</SelectItem>
+                    <SelectItem value="LETTER">Letter</SelectItem>
+                    <SelectItem value="LEGAL">Legal</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
