@@ -5,11 +5,13 @@ import { API_CONFIG } from '@/app/lib/config';
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { pm_id: string } }
+  { params }: { params: Promise<{ pm_id: string }> }
 ) {
   try {
     // Get session to verify authentication
     const session = await getServerSession(authOptions);
+    
+    const { pm_id } = await params;
     
     console.log('🔍 Complete Preventive Maintenance API Debug:', {
       hasSession: !!session,
@@ -17,7 +19,7 @@ export async function POST(
       hasAccessToken: !!session?.user?.accessToken,
       userId: session?.user?.id,
       username: session?.user?.username,
-      pm_id: params.pm_id
+      pm_id: pm_id
     });
     
     if (!session?.user?.accessToken) {
@@ -29,7 +31,7 @@ export async function POST(
     const body = await request.json();
     
     // Build the API URL
-    const apiUrl = `${API_CONFIG.baseUrl}/api/v1/preventive-maintenance/${params.pm_id}/complete/`;
+    const apiUrl = `${API_CONFIG.baseUrl}/api/v1/preventive-maintenance/${pm_id}/complete/`;
     
     console.log('🔍 Complete Preventive Maintenance API calling:', apiUrl);
     console.log('🔍 Complete Preventive Maintenance API headers:', {
