@@ -7,57 +7,39 @@ import { Property } from "@/app/lib/types";
  */
 export async function getUserProperties(userId: string): Promise<Property[]> {
   try {
-    // Attempt to get properties through raw SQL query first
-    const result = await prisma.$queryRaw`
-      SELECT 
-        p.id, 
-        p.name, 
-        p.description, 
-        p.created_at
-      FROM 
-        "Property" p
-      JOIN 
-        "UserProperty" up ON p.id = up."propertyId"
-      WHERE 
-        up."userId" = ${userId}
-    `;
+    // Find the user's profile first (Django-mapped schema)
+    const userProfile = await prisma.userProfile.findUnique({
+      where: { userId: parseInt(userId) },
+      select: { id: true },
+    });
 
-    // The result is an array of raw DB objects
-    if (Array.isArray(result) && result.length > 0) {
-      return result.map((prop: any) => ({
+    if (!userProfile) {
+      return [];
+    }
+
+    // Query through the join table directly
+    const propertiesFromJoin = await prisma.userProfileProperty.findMany({
+      where: { userprofileId: userProfile.id },
+      include: { property: true },
+    });
+
+    if (!Array.isArray(propertiesFromJoin) || propertiesFromJoin.length === 0) {
+      return [];
+    }
+
+    return propertiesFromJoin.map((relation) => {
+      const prop = relation.property;
+      return {
         id: prop.id,
         property_id: String(prop.id),
         name: prop.name || `Property ${prop.id}`,
         description: prop.description || "",
-        created_at: typeof prop.created_at === 'object' && prop.created_at !== null 
-          ? prop.created_at.toISOString() 
-          : (prop.created_at || new Date().toISOString()),
-      }));
-    }
-    
-    // Fallback: Query through the join table directly
-    const propertiesFromJoin = await prisma.userProperty.findMany({
-      where: { userId: userId },
-      include: { property: true },
+        created_at:
+          typeof (prop as any).created_at === 'object' && (prop as any).created_at !== null
+            ? (prop as any).created_at.toISOString()
+            : ((prop as any).created_at || new Date().toISOString()),
+      };
     });
-
-    if (Array.isArray(propertiesFromJoin) && propertiesFromJoin.length > 0) {
-      return propertiesFromJoin.map((relation) => {
-        const prop = relation.property;
-        return {
-          id: prop.id, 
-          property_id: String(prop.id),
-          name: prop.name || `Property ${prop.id}`,
-          description: prop.description || "",
-          created_at: typeof prop.created_at === 'object' && prop.created_at !== null 
-            ? prop.created_at.toISOString() 
-            : (prop.created_at || new Date().toISOString()),
-        };
-      });
-    }
-    
-    // Return empty array if all methods fail
-    return [];
   } catch (error) {
     console.error("Error fetching user properties:", error);
     return [];
@@ -69,23 +51,33 @@ export async function getUserProperties(userId: string): Promise<Property[]> {
  * This will handle the many-to-many relationship
  */
 export async function addUserToProperty(userId: string, propertyId: string): Promise<void> {
+  // Resolve the user's profile id from the Django-mapped schema
+  const userProfile = await prisma.userProfile.findUnique({
+    where: { userId: parseInt(userId) },
+    select: { id: true },
+  });
+
+  if (!userProfile) {
+    return;
+  }
+
   // First check if the relationship already exists
-  const existingRelation = await prisma.userProperty.findUnique({
+  const existingRelation = await prisma.userProfileProperty.findUnique({
     where: {
-      userId_propertyId: {
-        userId: userId,
-        propertyId: propertyId
-      }
-    }
+      userprofileId_propertyId: {
+        userprofileId: userProfile.id,
+        propertyId: propertyId,
+      },
+    },
   });
 
   // If it doesn't exist, create it
   if (!existingRelation) {
-    await prisma.userProperty.create({
+    await prisma.userProfileProperty.create({
       data: {
-        userId: userId,
-        propertyId: propertyId
-      }
+        userprofileId: userProfile.id,
+        propertyId: propertyId,
+      },
     });
   }
 }
@@ -97,30 +89,34 @@ export async function createPropertyForUser(
   userId: string, 
   propertyData: { name: string; description?: string }
 ): Promise<Property> {
-  // Create the property
+  // Resolve the user's profile id
+  const userProfile = await prisma.userProfile.findUnique({
+    where: { userId: parseInt(userId) },
+    select: { id: true },
+  });
+
+  // Create the property (id is required in Django-mapped schema)
+  const generatedId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   const newProperty = await prisma.property.create({
     data: {
+      id: generatedId,
       name: propertyData.name,
       description: propertyData.description || null,
-      // Try to use the connect pattern if your schema supports it
-      users: {
-        create: {
-          userId: userId
-        }
-      }
     },
   });
 
-  // If the above creation with relationship fails, create the relationship manually
-  try {
-    await prisma.userProperty.create({
-      data: {
-        userId: userId,
-        propertyId: newProperty.id
-      }
-    });
-  } catch (error) {
-    console.error("Error creating relationship, may already exist:", error);
+  // Create the relationship if we have a user profile
+  if (userProfile) {
+    try {
+      await prisma.userProfileProperty.create({
+        data: {
+          userprofileId: userProfile.id,
+          propertyId: newProperty.id,
+        },
+      });
+    } catch (error) {
+      console.error("Error creating relationship, may already exist:", error);
+    }
   }
 
   return {
@@ -128,9 +124,10 @@ export async function createPropertyForUser(
     property_id: newProperty.id,
     name: newProperty.name || `Property ${newProperty.id}`,
     description: newProperty.description || "",
-    created_at: typeof newProperty.created_at === 'object' && newProperty.created_at !== null 
-      ? newProperty.created_at.toISOString()
-      : (newProperty.created_at || new Date().toISOString()),
+    created_at:
+      typeof (newProperty as any).created_at === 'object' && (newProperty as any).created_at !== null
+        ? (newProperty as any).created_at.toISOString()
+        : ((newProperty as any).created_at || new Date().toISOString()),
   };
 }
 
@@ -142,6 +139,16 @@ export async function syncUserProperties(
   apiProperties: any[]
 ): Promise<Property[]> {
   if (!apiProperties || !apiProperties.length) {
+    return [];
+  }
+
+  // Resolve the user's profile id
+  const userProfile = await prisma.userProfile.findUnique({
+    where: { userId: parseInt(userId) },
+    select: { id: true },
+  });
+
+  if (!userProfile) {
     return [];
   }
 
@@ -165,22 +172,22 @@ export async function syncUserProperties(
     });
 
     // Check if the relationship exists
-    const existingRelation = await prisma.userProperty.findUnique({
+    const existingRelation = await prisma.userProfileProperty.findUnique({
       where: {
-        userId_propertyId: {
-          userId: userId,
-          propertyId: property.id
-        }
-      }
+        userprofileId_propertyId: {
+          userprofileId: userProfile.id,
+          propertyId: property.id,
+        },
+      },
     });
 
     // If relationship doesn't exist, create it
     if (!existingRelation) {
-      await prisma.userProperty.create({
+      await prisma.userProfileProperty.create({
         data: {
-          userId: userId,
-          propertyId: property.id
-        }
+          userprofileId: userProfile.id,
+          propertyId: property.id,
+        },
       });
     }
 

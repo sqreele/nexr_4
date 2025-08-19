@@ -105,7 +105,7 @@ export class JobPDFService {
                       (statusOrder[b.status as keyof typeof statusOrder] || 0);
           break;
         case 'title':
-          comparison = (a.title || '').localeCompare(b.title || '');
+          comparison = (a.description || '').localeCompare(b.description || '');
           break;
         default:
           comparison = 0;
@@ -223,9 +223,14 @@ export class JobPDFService {
           break;
       }
 
-      // Check for overdue jobs
-      if (job.due_date && new Date(job.due_date) < new Date() && status !== 'completed') {
-        stats.overdueJobs++;
+      // Check for overdue jobs (approximate using created_at when no due date field exists)
+      // Treat jobs older than 30 days and not completed as overdue
+      const createdDate = job.created_at ? new Date(job.created_at) : null;
+      if (createdDate && status !== 'completed') {
+        const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+        if (Date.now() - createdDate.getTime() > thirtyDaysMs) {
+          stats.overdueJobs++;
+        }
       }
     });
 
@@ -311,7 +316,7 @@ export class JobPDFService {
       headers.join(','),
       ...jobs.map(job => [
         job.job_id,
-        `"${(job.title || '').replace(/"/g, '""')}"`,
+        `"${(job.description || '').slice(0, 80).replace(/"/g, '""')}"`,
         `"${(job.description || '').replace(/"/g, '""')}"`,
         job.status || '',
         job.priority || '',
