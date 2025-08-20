@@ -42,11 +42,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     setError(null); // Clear previous errors
 
     try {
-      const response = await fetch(`${API_URL}/api/v1/user-profiles/me/`, { // Using v1 prefix
-        // credentials: 'include', // Usually not needed when sending Bearer token
+      const response = await fetch('/api/user-profiles?me=true', { // Use Next.js API route
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.user.accessToken}`,
         },
       });
 

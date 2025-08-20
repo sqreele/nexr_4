@@ -58,12 +58,11 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     try {
       console.log('Fetching user profile and properties...');
       
-      // Fetch user profile
-      const profileResponse = await fetch(`${API_URL}/api/v1/user-profiles/`, {
+      // Fetch user profile through Next.js API route
+      const profileResponse = await fetch('/api/user-profiles', {
         credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.user.accessToken}`,
         },
       });
 
@@ -85,12 +84,11 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       
       console.log('Selected profile data:', profileData);
 
-      // Fetch properties
-      const propertiesResponse = await fetch(`${API_URL}/api/v1/properties/`, {
+      // Fetch properties through Next.js API route
+      const propertiesResponse = await fetch('/api/properties', {
         credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.user.accessToken}`,
         },
       });
 
