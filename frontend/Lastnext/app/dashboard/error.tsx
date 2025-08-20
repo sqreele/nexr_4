@@ -1,7 +1,7 @@
 // ./app/dashboard/error.tsx
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 
 export default function Error({
@@ -12,10 +12,16 @@ export default function Error({
   reset: () => void;
 }) {
   const router = useRouter();
+  const hasRedirected = useRef(false);
   
   useEffect(() => {
     // Log the error to an error reporting service
     console.error('Dashboard error:', error);
+    
+    // Prevent multiple redirects
+    if (hasRedirected.current) {
+      return;
+    }
     
     // Automatically redirect to login for auth errors
     const isAuthError = 
@@ -25,9 +31,15 @@ export default function Error({
       error.message.includes('session');
       
     if (isAuthError) {
-      router.push('/auth/signin?error=session_expired');
+      // Use replace instead of push to avoid history issues
+      // Also add a check to prevent redirect loops
+      const currentPath = window.location.pathname;
+      if (currentPath !== '/auth/signin') {
+        hasRedirected.current = true;
+        router.replace('/auth/signin?error=session_expired');
+      }
     }
-  }, [error, router]);
+  }, [error.message]); // Only depend on error.message, not the entire error object or router
 
   return (
     <div className="flex flex-col items-center justify-center p-8 space-y-4">
