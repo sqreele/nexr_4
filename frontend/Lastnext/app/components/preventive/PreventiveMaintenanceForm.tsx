@@ -253,7 +253,13 @@ const PreventiveMaintenanceForm: React.FC<PreventiveMaintenanceFormProps> = ({
       const topicService = new TopicService();
       const response = await topicService.getTopics();
       if (response.success && response.data) {
-        setAvailableTopics(response.data);
+        // Map the topics to ensure description is always a string
+        const mappedTopics: Topic[] = response.data.map(topic => ({
+          id: topic.id,
+          title: topic.title,
+          description: topic.description || '' // Provide empty string as default
+        }));
+        setAvailableTopics(mappedTopics);
       } else {
         throw new Error(response.message || 'Failed to fetch topics');
       }
