@@ -13,9 +13,13 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
+    const isMe = searchParams.get('me') === 'true';
+    searchParams.delete('me'); // Remove 'me' param before forwarding
     const queryString = searchParams.toString();
 
-    const apiUrl = `${API_CONFIG.baseUrl}/api/v1/user-profiles/${queryString ? `?${queryString}` : ''}`;
+    const apiUrl = isMe 
+      ? `${API_CONFIG.baseUrl}/api/v1/user-profiles/me/`
+      : `${API_CONFIG.baseUrl}/api/v1/user-profiles/${queryString ? `?${queryString}` : ''}`;
     
     // Fetch user profiles from the external API
     const response = await fetch(apiUrl, {
