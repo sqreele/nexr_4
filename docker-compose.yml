@@ -50,7 +50,7 @@ services:
     volumes:
       - ./backend/myLubd/src:/app/src
       - static_volume:/app/static
-      - media_volume:/app/media
+      - ./backend/myLubd/src/media:/app/media
       - backup_volume:/root/my_project/backend/backups
     environment:
       - DJANGO_SETTINGS_MODULE=myLubd.settings  # ✅ Fixed the incorrect setting
@@ -119,7 +119,7 @@ services:
       - ./nginx/letsencrypt:/etc/letsencrypt:ro
       - ./nginx/certbot:/var/www/certbot:ro
       - static_volume:/usr/share/nginx/html/static:ro
-      - media_volume:/usr/share/nginx/html/media:ro
+      - ./backend/myLubd/src/media:/usr/share/nginx/html/media:ro
     healthcheck:
       test: ["CMD", "nginx", "-t"]
       interval: 30s
@@ -159,9 +159,6 @@ volumes:
   static_volume:
     driver: local
     name: pcms_static_volume
-  media_volume:
-    driver: local
-    name: pcms_media_volume
   backup_volume:  # ✅ Backup Volume Added
     driver: local
     name: pcms_backup_volume
