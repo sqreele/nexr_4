@@ -1,0 +1,163 @@
+# syntax=docker/dockerfile:1.5
+
+# Use specific Node.js LTS version with Alpine for smaller image size
+FROM node:20.17.0-alpine AS base
+
+# Install latest npm for security and performance improvements
+RUN npm install -g npm@11.4.1
+
+# Install necessary system dependencies
+RUN apk add --no-cache \
+    libc6-compat \
+    curl \
+    postgresql-client \
+    && rm -rf /var/cache/apk/*
+
+# Set working directory
+WORKDIR /app
+
+# Create non-root user early for security
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 --ingroup nodejs nextjs
+
+# ================================
+# Dependencies stage - Optimized with cache mounts
+# ================================
+FROM base AS deps
+
+# Copy package files only
+COPY package.json package-lock.json* ./
+
+# Install dependencies with cache mount for npm
+RUN --mount=type=cache,target=/root/.npm \
+    echo "🔍 Installing dependencies..." && \
+    if [ -f package-lock.json ]; then \
+        npm ci --legacy-peer-deps --no-audit --no-fund; \
+    else \
+        npm install --legacy-peer-deps --no-audit --no-fund; \
+    fi && \
+    echo "✅ Dependencies installed successfully"
+
+# ================================
+# Development stage - For hot reloading
+# ================================
+FROM base AS development
+
+# Set development environment
+ENV NODE_ENV=development \
+    NEXT_TELEMETRY_DISABLED=1
+
+# Copy dependencies from deps stage
+COPY --from=deps /app/node_modules ./node_modules
+
+# Copy source files
+COPY . .
+
+# Generate Prisma client
+RUN --mount=type=cache,target=/root/.cache/prisma \
+    if [ -f prisma/schema.prisma ]; then \
+        npx prisma generate; \
+    fi
+
+# Create necessary directories
+RUN mkdir -p /app/.next/cache
+
+# Expose port
+EXPOSE 3000
+
+# Development command with hot reload
+CMD ["npm", "run", "dev"]
+
+# ================================
+# Builder stage - Optimized build
+# ================================
+FROM base AS builder
+
+# Copy dependencies from deps stage
+COPY --from=deps /app/node_modules ./node_modules
+
+# Copy source code
+COPY . .
+
+# Set build-time environment variables
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NODE_ENV=production \
+    SKIP_ENV_VALIDATION=true
+
+# Build arguments for flexible configuration
+ARG NEXT_PUBLIC_API_URL=https://pcms.live
+ARG NEXT_PRIVATE_API_URL=http://django-backend:8000
+ARG API_URL=http://django-backend:8000
+ARG NEXTAUTH_URL=https://pcms.live
+ARG NEXTAUTH_SECRET
+ARG JWT_SECRET
+ARG GOOGLE_CLIENT_ID
+ARG GOOGLE_CLIENT_SECRET
+ARG DATABASE_URL=postgresql://mylubd_user:Sqreele1234@db:5432/mylubd_db?schema=public
+
+# Set environment variables from build args
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
+    NEXT_PRIVATE_API_URL=${NEXT_PRIVATE_API_URL} \
+    API_URL=${API_URL} \
+    NEXTAUTH_URL=${NEXTAUTH_URL} \
+    NEXTAUTH_SECRET=${NEXTAUTH_SECRET} \
+    JWT_SECRET=${JWT_SECRET} \
+    GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID} \
+    GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET} \
+    DATABASE_URL=${DATABASE_URL}
+
+# Generate Prisma client with cache mount
+RUN --mount=type=cache,target=/root/.cache/prisma \
+    if [ -f prisma/schema.prisma ]; then \
+        npx prisma generate; \
+    fi
+
+# Build the Next.js application with cache mount
+RUN --mount=type=cache,target=/app/.next/cache \
+    npm run build
+
+# Prune production dependencies
+RUN npm prune --production && \
+    npm cache clean --force
+
+# ================================
+# Runner stage - Minimal production image
+# ================================
+FROM base AS runner
+
+# Set production environment
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME="0.0.0.0"
+
+# Copy built application with proper ownership
+COPY --from=builder --chown=nextjs:nodejs /app/package.json ./
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+
+# Copy Prisma files if they exist
+COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+
+# Create necessary directories
+RUN mkdir -p /app/.next/cache && \
+    chown -R nextjs:nodejs /app
+
+# Copy and prepare entrypoint
+COPY --chmod=755 app/entrypoint.sh /entrypoint.sh
+RUN chown nextjs:nodejs /entrypoint.sh
+
+# Switch to non-root user
+USER nextjs
+
+# Add health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD node healthcheck.js || exit 1
+
+# Expose port
+EXPOSE 3000
+
+# Use entrypoint
+ENTRYPOINT ["/entrypoint.sh"]

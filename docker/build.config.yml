@@ -1,0 +1,113 @@
+# Docker Build Configuration for PCMS
+
+# BuildKit Configuration
+buildkit:
+  enabled: true
+  inline_cache: true
+  multi_platform: false  # Set to true for multi-arch builds
+  platforms:
+    - linux/amd64
+    # - linux/arm64  # Uncomment for ARM support
+
+# Cache Configuration
+cache:
+  type: registry  # Options: registry, local, s3
+  registry:
+    endpoint: ${DOCKER_REGISTRY:-ghcr.io}
+    namespace: ${DOCKER_REPO:-pcms}
+  local:
+    path: /tmp/.buildx-cache
+  s3:
+    bucket: pcms-build-cache
+    region: us-east-1
+
+# Build Optimization
+optimization:
+  parallel_builds: true
+  max_parallel: 4
+  compression: gzip
+  squash: false  # Experimental feature
+  
+# Layer Caching Strategy
+layers:
+  frontend:
+    - dependencies  # node_modules cache
+    - source       # application code
+    - assets       # static assets
+  backend:
+    - system       # system packages
+    - python       # pip packages
+    - app          # application code
+
+# Security Scanning
+security:
+  scan_enabled: true
+  scanners:
+    - trivy
+    - snyk
+  fail_on_severity: HIGH  # LOW, MEDIUM, HIGH, CRITICAL
+
+# Image Configuration
+images:
+  frontend:
+    base: node:20.17.0-alpine
+    final_stage: runner
+    size_limit: 500MB
+    labels:
+      maintainer: "PCMS Team"
+      version: "${VERSION}"
+      build_date: "${BUILD_DATE}"
+  backend:
+    base: python:3.9-slim
+    final_stage: runtime
+    size_limit: 300MB
+    labels:
+      maintainer: "PCMS Team"
+      version: "${VERSION}"
+      build_date: "${BUILD_DATE}"
+
+# Build Arguments
+build_args:
+  global:
+    BUILDKIT_INLINE_CACHE: "1"
+    NODE_ENV: "${NODE_ENV:-production}"
+    PYTHON_ENV: "${PYTHON_ENV:-production}"
+  frontend:
+    NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL}"
+    NEXT_PRIVATE_API_URL: "${NEXT_PRIVATE_API_URL}"
+    NEXTAUTH_URL: "${NEXTAUTH_URL}"
+    NEXTAUTH_SECRET: "${NEXTAUTH_SECRET}"
+    JWT_SECRET: "${JWT_SECRET}"
+  backend:
+    DJANGO_SETTINGS_MODULE: "myLubd.settings"
+    DEBUG: "${DEBUG:-0}"
+
+# Resource Limits
+resources:
+  build:
+    memory: 4G
+    cpus: 4
+  runtime:
+    frontend:
+      memory: 2G
+      cpus: 2
+    backend:
+      memory: 1G
+      cpus: 1.5
+    database:
+      memory: 512M
+      cpus: 1
+
+# Monitoring
+monitoring:
+  metrics:
+    enabled: true
+    endpoints:
+      - /metrics
+      - /healthz
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+      labels: "service,env,version"
