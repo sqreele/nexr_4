@@ -571,8 +571,19 @@ class JobImage(models.Model):
                 base_name = Path(self.image.name).stem
                 jpeg_name = f'{base_name}.jpg'
 
-                # Save the JPEG version (for PDF generation)
-                jpeg_path = f'{self.image.field.upload_to}/{jpeg_name}'
+                # Determine the correct date-resolved upload directory for this file
+                try:
+                    # Resolve the final image path the same way Django does, so %Y/%m are expanded
+                    original_filename = os.path.basename(self.image.name)
+                    resolved_image_path = self.image.field.generate_filename(self, original_filename)
+                    upload_directory = os.path.dirname(resolved_image_path)
+                except Exception:
+                    # Fallback: expand date placeholders manually using the current time
+                    upload_to_template = self.image.field.upload_to or 'maintenance_job_images/%Y/%m/'
+                    upload_directory = timezone.now().strftime(upload_to_template).rstrip('/')
+
+                # Save the JPEG version (for PDF generation) next to the original
+                jpeg_path = os.path.join(upload_directory, jpeg_name)
                 jpeg_full_path = os.path.join(settings.MEDIA_ROOT, jpeg_path)
                 
                 # Ensure directory exists
@@ -582,8 +593,8 @@ class JobImage(models.Model):
                 with open(jpeg_full_path, 'wb') as f:
                     f.write(processed_images['jpeg'].getvalue())
 
-                # Store JPEG path for PDF generation
-                self.jpeg_path = jpeg_name
+                # Store JPEG relative path for PDF generation and consumers
+                self.jpeg_path = jpeg_path
 
                 # Close the processed images to free memory
                 processed_images['jpeg'].close()
