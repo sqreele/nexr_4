@@ -35,6 +35,7 @@ export function ProfileImage({ src, alt, size = 'md' }: ProfileImageProps) {
       width={imageSize}
       height={imageSize}
       className={`${container} rounded-full object-cover border-2 border-muted`}
+      unoptimized={src.startsWith('/media/') || src.includes('pcms.live/media/')}
       onError={() => setError(true)}
       priority
     />

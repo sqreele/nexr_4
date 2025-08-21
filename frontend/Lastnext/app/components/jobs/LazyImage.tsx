@@ -11,7 +11,17 @@ interface LazyImageProps {
 
 export const LazyImage: React.FC<LazyImageProps> = ({ src, alt, className, onError }) => {
 	const safeSrc = useMemo(() => (typeof src === 'string' && src.length > 0 ? src : ''), [src]);
-	const isOwnDomain = safeSrc.includes('pcms.live');
+	const shouldBypassOptimization = useMemo(() => {
+		if (!safeSrc) return true;
+		const s = safeSrc.toLowerCase();
+		return (
+			s.startsWith('/media/') ||
+			s.startsWith('https://pcms.live/media/') ||
+			s.startsWith('http://pcms.live/media/') ||
+			s.startsWith('https://www.pcms.live/media/') ||
+			s.startsWith('http://www.pcms.live/media/')
+		);
+	}, [safeSrc]);
 
 	return (
 		<Image
@@ -23,7 +33,7 @@ export const LazyImage: React.FC<LazyImageProps> = ({ src, alt, className, onErr
 			sizes="100vw"
 			style={{ width: '100%', height: 'auto' }}
 			loading="lazy"
-			unoptimized={isOwnDomain}
+			unoptimized={shouldBypassOptimization}
 			onError={() => {
 				console.error(`Failed to load image: ${safeSrc}`);
 				onError?.();
