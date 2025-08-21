@@ -16,10 +16,11 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
 from myappLubd import views as app_views
+from myappLubd.views_media import serve_media_with_fallback
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -36,6 +37,15 @@ if settings.DEBUG:
     except ImportError:
         pass
 
-# Serve media files always, even if DEBUG=False (handled by NGINX in production)
-urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Serve media files with custom fallback logic
+if settings.DEBUG:
+    # In development, use our custom media handler with fallback
+    urlpatterns += [
+        re_path(r'^media/(?P<path>.*)$', serve_media_with_fallback, name='media'),
+    ]
+else:
+    # In production, use standard static serving (NGINX will handle it)
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+# Serve static files
 urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

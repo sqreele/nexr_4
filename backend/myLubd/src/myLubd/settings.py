@@ -267,6 +267,9 @@ USE_TZ = True
 # Default Primary Key Field Type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Custom storage backend for handling media files
+DEFAULT_FILE_STORAGE = 'myappLubd.storage.FlexibleFileSystemStorage'
+
 # File Uploads
 FILE_UPLOAD_PERMISSIONS = 0o644
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # 5MB
