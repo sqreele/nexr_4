@@ -16,7 +16,6 @@ import { Button } from "@/app/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useProperty } from "@/app/lib/PropertyContext";
 import { MissingImage } from "@/app/components/jobs/MissingImage";
-import { createImageUrl } from "@/app/lib/utils/image-utils";
 import { formatDate, formatDateTime } from "@/app/lib/utils/date-utils";
 
 interface JobCardProps {
@@ -38,22 +37,37 @@ export function JobCard({ job, properties = [] }: JobCardProps) {
   const imageUrls = useMemo(() => {
     const urls: string[] = [];
     
+    console.log('🔍 JobCard Image Debug:', {
+      jobId: job.job_id,
+      hasImages: !!job.images,
+      imagesLength: job.images?.length,
+      hasImageUrls: !!job.image_urls,
+      imageUrlsLength: job.image_urls?.length,
+      firstImage: job.images?.[0],
+      firstImageUrl: job.image_urls?.[0]
+    });
+    
+    // Process images array (if exists)
     if (Array.isArray(job.images)) {
       for (const img of job.images) {
         if (img?.image_url) {
-          const fixedUrl = createImageUrl(img.image_url);
-          if (fixedUrl) urls.push(fixedUrl);
+          console.log('🖼️ Processing image:', { original: img.image_url });
+          urls.push(img.image_url);
         }
       }
     }
+    
+    // Process image_urls array (if exists)
     if (Array.isArray(job.image_urls)) {
       for (const url of job.image_urls) {
-        if (url) {
-          const fixedUrl = createImageUrl(url);
-          if (fixedUrl && !urls.includes(fixedUrl)) urls.push(fixedUrl);
+        if (url && !urls.includes(url)) {
+          console.log('🖼️ Processing image_url:', { original: url });
+          urls.push(url);
         }
       }
     }
+    
+    console.log('📊 Final imageUrls:', { count: urls.length, urls });
     return urls;
   }, [job.images, job.image_urls]);
 
@@ -274,7 +288,7 @@ export function JobCard({ job, properties = [] }: JobCardProps) {
               <div className="w-10 h-10 rounded-full overflow-hidden border border-gray-100 flex-shrink-0 bg-white">
                 {job.profile_image && job.profile_image.profile_image ? (
                   <LazyImage
-                    src={createImageUrl(job.profile_image.profile_image) || ''}
+                    src={job.profile_image.profile_image}
                     alt={typeof job.user === 'object' && job.user ? job.user.username : String(job.user ?? 'Staff')}
                     className="w-full h-full object-cover rounded-full"
                   />
