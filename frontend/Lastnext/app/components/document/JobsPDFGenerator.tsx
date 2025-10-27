@@ -535,46 +535,29 @@ const JobsPDFDocument: React.FC<JobsPDFDocumentProps> = ({
                       );
                     }
                     
-                    // For PDF generation, we need absolute URLs
-                    // Since the image URLs have already been processed by fixJobImageUrls,
-                    // they should already have the /media/ prefix
+                    // For PDF generation in the browser, prefer same-origin /media URLs
+                    // to leverage Next.js rewrites and avoid CORS issues. Do NOT force
+                    // absolute URLs to localhost which break in non-local environments.
                     if (imageUrl && !imageUrl.startsWith('http')) {
-                      // Try to use the environment variable first, then fallback to localhost
-                      const baseUrl = process.env.NEXT_PUBLIC_MEDIA_URL || 'http://localhost:8000';
-                      
-                      console.log('PDF Environment Variables:', {
-                        NEXT_PUBLIC_MEDIA_URL: process.env.NEXT_PUBLIC_MEDIA_URL,
-                        NODE_ENV: process.env.NODE_ENV,
-                        baseUrl: baseUrl
-                      });
-                      console.log('PDF Image URL (relative):', imageUrl);
-                      
-                      // The image URL should already have /media/ prefix from fixJobImageUrls
-                      // Just add the base URL to make it absolute
-                      imageUrl = `${baseUrl}${imageUrl}`;
+                      if (imageUrl.startsWith('/media/')) {
+                        // keep as-is to use Next.js proxy
+                        console.log('PDF Debug - Using same-origin media path:', imageUrl);
+                      } else {
+                        // ensure it points to /media
+                        imageUrl = `/media/${imageUrl.replace(/^\/+/, '')}`;
+                        console.log('PDF Debug - Normalized media path:', imageUrl);
+                      }
                     }
                     
-                    // For PDF generation, convert WebP to JPEG if needed
-                    // @react-pdf/renderer only supports JPG, JPEG, PNG, and GIF
+                    // @react-pdf/renderer does not support WebP images.
+                    // If a WebP is detected, show a helpful placeholder instead of
+                    // attempting to switch extensions which can 404.
                     if (imageUrl && imageUrl.toLowerCase().endsWith('.webp')) {
-                      // If the image is WebP and no JPEG path is available, try to construct a JPEG URL
-                      console.log('PDF Debug - WebP image detected, attempting to use JPEG version');
-                      const jpegUrl = imageUrl.replace(/\.webp$/i, '.jpg');
-                      console.log('PDF Debug - Attempting JPEG URL:', jpegUrl);
-                      imageUrl = jpegUrl;
-                    }
-                    
-                    // Additional check: if we still have WebP after conversion attempts, show placeholder
-                    if (imageUrl && imageUrl.toLowerCase().includes('.webp')) {
-                      console.log('PDF Debug - WebP still detected after conversion attempts, showing placeholder');
+                      console.log('PDF Debug - WebP detected, showing placeholder');
                       return (
                         <View style={[styles.jobImage, { backgroundColor: '#f3f4f6', justifyContent: 'center', alignItems: 'center' }]}>
-                          <Text style={{ fontSize: 8, color: '#9ca3af', textAlign: 'center' }}>
-                            WebP Image
-                          </Text>
-                          <Text style={{ fontSize: 6, color: '#9ca3af', textAlign: 'center' }}>
-                            (Convert to JPEG)
-                          </Text>
+                          <Text style={{ fontSize: 8, color: '#9ca3af', textAlign: 'center' }}>Image format not supported</Text>
+                          <Text style={{ fontSize: 6, color: '#9ca3af', textAlign: 'center' }}>(Use JPEG/PNG/GIF)</Text>
                         </View>
                       );
                     }

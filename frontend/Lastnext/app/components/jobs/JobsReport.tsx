@@ -25,6 +25,7 @@ import JobsPDFDocument from '@/app/components/document/JobsPDFGenerator';
 import { generatePdfWithRetry, downloadPdf } from '@/app/lib/pdfUtils';
 import { generatePdfBlob } from '@/app/lib/pdfRenderer';
 import { format } from 'date-fns';
+import { fixJobsImageUrls } from '@/app/lib/utils/image-utils';
 
 interface JobsReportProps {
   jobs?: Job[];
@@ -219,9 +220,11 @@ export default function JobsReport({ jobs = [], filter = 'all', onRefresh }: Job
       const propertyName = currentProperty?.name || `Property ${selectedProperty}`;
       
       const blob = await generatePdfWithRetry(async () => {
+        // Normalize image URLs to same-origin /media paths for PDF renderer
+        const jobsForPdf = fixJobsImageUrls(reportJobs);
         const pdfDocument = (
           <JobsPDFDocument
-            jobs={reportJobs}
+            jobs={jobsForPdf}
             filter={filter}
             selectedProperty={selectedProperty}
             propertyName={propertyName}
