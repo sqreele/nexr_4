@@ -1,0 +1,274 @@
+version: '3.8'
+
+x-common-variables: &common-variables
+  NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-K/QdN0nOS9Sep9RDp8YCEsxDhGTmRWVW/7wR/0C8kuA=}
+  JWT_SECRET: ${JWT_SECRET:-uhZ6biZK5PkeLMeJqoVVCgfWGLRwLPkLHi9vwKPMBCU=}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+
+x-database-variables: &database-variables
+  POSTGRES_DB: ${POSTGRES_DB:-mylubd_db}
+  POSTGRES_USER: ${POSTGRES_USER:-mylubd_user}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-Sqreele1234}
+
+services:
+  frontend:
+    build:
+      context: ./frontend/Lastnext
+      dockerfile: Dockerfile
+      # Enable BuildKit for better caching
+      cache_from:
+        - type=registry,ref=${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_REPO:-pcms}/frontend:buildcache
+        - type=registry,ref=${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_REPO:-pcms}/frontend:latest
+      cache_to:
+        - type=registry,ref=${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_REPO:-pcms}/frontend:buildcache,mode=max
+      # Build arguments with defaults
+      args:
+        - BUILDKIT_INLINE_CACHE=1
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-https://pcms.live}
+        - NEXT_PRIVATE_API_URL=${NEXT_PRIVATE_API_URL:-http://django-backend:8000}
+        - API_URL=${API_URL:-http://django-backend:8000}
+        - NEXTAUTH_URL=${NEXTAUTH_URL:-https://pcms.live}
+        - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:-K/QdN0nOS9Sep9RDp8YCEsxDhGTmRWVW/7wR/0C8kuA=}
+        - JWT_SECRET=${JWT_SECRET:-uhZ6biZK5PkeLMeJqoVVCgfWGLRwLPkLHi9vwKPMBCU=}
+        - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+        - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      # Build-time resource limits
+      shm_size: 256m
+      target: runner
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_REPO:-pcms}/frontend:${VERSION:-latest}
+    container_name: nextjs-frontend
+    restart: unless-stopped
+    environment:
+      <<: *common-variables
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://pcms.live}
+      NEXT_PRIVATE_API_URL: ${NEXT_PRIVATE_API_URL:-http://django-backend:8000}
+      API_URL: ${API_URL:-http://django-backend:8000}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-https://pcms.live}
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mylubd_user}:${POSTGRES_PASSWORD:-Sqreele1234}@db:5432/${POSTGRES_DB:-mylubd_db}
+    volumes:
+      - ./frontend/Lastnext/prisma:/app/prisma:ro
+      - frontend_cache:/app/.next/cache
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    networks:
+      - app-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    build: 
+      context: ./backend/myLubd
+      dockerfile: Dockerfile
+      cache_from:
+        - type=registry,ref=${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_REPO:-pcms}/backend:buildcache
+        - type=registry,ref=${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_REPO:-pcms}/backend:latest
+      cache_to:
+        - type=registry,ref=${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_REPO:-pcms}/backend:buildcache,mode=max
+      args:
+        - BUILDKIT_INLINE_CACHE=1
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_REPO:-pcms}/backend:${VERSION:-latest}
+    container_name: django-backend
+    restart: unless-stopped
+    volumes:
+      - ./backend/myLubd/src:/app/src:ro
+      - static_volume:/app/static
+      - media_volume:/app/media
+      - backup_volume:/root/my_project/backend/backups
+    environment:
+      <<: *common-variables
+      DJANGO_SETTINGS_MODULE: myLubd.settings
+      PYTHONPATH: /app
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-https://pcms.live}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://pcms.live}
+      DEBUG: ${DEBUG:-0}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost 127.0.0.1 [::1] pcms.live www.pcms.live django-backend}
+      DJANGO_CORS_ORIGINS: ${DJANGO_CORS_ORIGINS:-https://pcms.live}
+      SQL_ENGINE: django.db.backends.postgresql
+      SQL_DATABASE: ${POSTGRES_DB:-mylubd_db}
+      SQL_USER: ${POSTGRES_USER:-mylubd_user}
+      SQL_PASSWORD: ${POSTGRES_PASSWORD:-Sqreele1234}
+      SQL_HOST: db
+      SQL_PORT: 5432
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mylubd_user}:${POSTGRES_PASSWORD:-Sqreele1234}@db:5432/${POSTGRES_DB:-mylubd_db}?schema=public
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client; conn = http.client.HTTPConnection('localhost:8000'); conn.request('GET', '/health/'); response = conn.getresponse(); exit(0 if response.status == 200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
+    expose:
+      - "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - app-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  db:
+    image: postgres:13-alpine
+    container_name: db
+    restart: unless-stopped
+    volumes:
+      - postgres_data:/var/lib/postgresql/data/
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    environment:
+      <<: *database-variables
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=en_US.UTF-8"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mylubd_user} -d ${POSTGRES_DB:-mylubd_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    networks:
+      - app-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  nginx:
+    image: nginx:stable-alpine
+    container_name: nginx
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./nginx/cloudflare.conf:/etc/nginx/cloudflare.conf:ro
+      - ./nginx/letsencrypt:/etc/letsencrypt:ro
+      - ./nginx/certbot:/var/www/certbot:ro
+      - static_volume:/usr/share/nginx/html/static:ro
+      - media_volume:/usr/share/nginx/html/media:ro
+      - nginx_cache:/var/cache/nginx
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    networks:
+      - app-network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+        reservations:
+          cpus: '0.1'
+          memory: 64M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: certbot
+    restart: unless-stopped
+    volumes:
+      - ./nginx/letsencrypt:/etc/letsencrypt
+      - ./nginx/certbot:/var/www/certbot
+    environment:
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-admin@pcms.live}
+    depends_on:
+      - nginx
+    entrypoint: "/bin/sh"
+    command: -c 'trap exit TERM; while :; do certbot renew --quiet; sleep 12h & wait $${!}; done;'
+    networks:
+      - app-network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 128M
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+networks:
+  app-network:
+    name: pcms_network
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-pcms
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  postgres_data:
+    driver: local
+    name: pcms_postgres_data
+  static_volume:
+    driver: local
+    name: pcms_static_volume
+  media_volume:
+    driver: local
+    name: pcms_media_volume
+  backup_volume:
+    driver: local
+    name: pcms_backup_volume
+  frontend_cache:
+    driver: local
+    name: pcms_frontend_cache
+  nginx_cache:
+    driver: local
+    name: pcms_nginx_cache

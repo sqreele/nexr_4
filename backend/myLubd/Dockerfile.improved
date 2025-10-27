@@ -1,0 +1,83 @@
+# syntax=docker/dockerfile:1.5
+
+# Build stage for Python dependencies
+FROM python:3.9-slim AS builder
+
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=100
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    python3-dev \
+    libpq-dev \
+    libjpeg62-turbo-dev \
+    zlib1g-dev \
+    libwebp-dev \
+    libpng-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy requirements and install Python dependencies
+COPY requirements.txt .
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --user --no-warn-script-location -r requirements.txt
+
+# Runtime stage
+FROM python:3.9-slim AS runtime
+
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DJANGO_SETTINGS_MODULE=myLubd.settings \
+    PYTHONPATH=/app \
+    PATH=/app/.local/bin:$PATH
+
+# Install runtime dependencies only
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    postgresql-client \
+    netcat-traditional \
+    libjpeg62-turbo \
+    libwebp6 \
+    libpng16-16 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN useradd -m -u 1000 django && \
+    mkdir -p /app/static /app/media /app/logs && \
+    chown -R django:django /app
+
+WORKDIR /app
+
+# Copy Python dependencies from builder
+COPY --from=builder --chown=django:django /root/.local /app/.local
+
+# Copy application code
+COPY --chown=django:django ./src .
+
+# Copy and prepare entrypoint
+COPY --chmod=755 --chown=django:django entrypoint.sh /entrypoint.sh
+
+# Create necessary directories with proper permissions
+RUN mkdir -p /app/static /app/media /app/logs && \
+    chown -R django:django /app
+
+# Switch to non-root user
+USER django
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:8000/health/ || exit 1
+
+EXPOSE 8000
+
+ENTRYPOINT ["/entrypoint.sh"]
+
+# Default command
+CMD ["gunicorn", "myLubd.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120", "--access-logfile", "-", "--error-logfile", "-"]
